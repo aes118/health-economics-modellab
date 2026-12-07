@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 1,
+  "id": "diagnostic_tree",
+  "name": "Diagnostic testing · decision tree",
+  "type": "tree",
+  "description": "Use prevalence, sensitivity and specificity to evaluate testing and treatment decisions.",
+  "settings": {
+    "cycles": 1,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "USD",
+    "discountCost": 0,
+    "discountEffect": 0,
+    "timing": "end",
+    "outcome": "qalys",
+    "wtp": 20000
+  },
+  "parameters": [
+    {
+      "name": "prevalence",
+      "value": 0.2,
+      "low": 0.1,
+      "high": 0.3,
+      "distribution": "beta",
+      "sd": 0.03,
+      "notes": ""
+    },
+    {
+      "name": "sensitivity",
+      "value": 0.9,
+      "low": 0.8,
+      "high": 0.98,
+      "distribution": "beta",
+      "sd": 0.03,
+      "notes": ""
+    },
+    {
+      "name": "specificity",
+      "value": 0.95,
+      "low": 0.85,
+      "high": 0.99,
+      "distribution": "beta",
+      "sd": 0.015,
+      "notes": ""
+    },
+    {
+      "name": "test_cost",
+      "value": 100,
+      "low": 50,
+      "high": 150,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "treatment_cost",
+      "value": 1000,
+      "low": 800,
+      "high": 1200,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "untreated_disease_cost",
+      "value": 5000,
+      "low": 4000,
+      "high": 6000,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "treated_disease_cost",
+      "value": 500,
+      "low": 300,
+      "high": 700,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "u_treated",
+      "value": 0.85,
+      "low": 0.75,
+      "high": 0.95,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "u_untreated",
+      "value": 0.5,
+      "low": 0.4,
+      "high": 0.6,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "u_healthy",
+      "value": 1,
+      "low": 0.95,
+      "high": 1,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "u_false_positive",
+      "value": 0.95,
+      "low": 0.85,
+      "high": 1,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    }
+  ],
+  "states": [],
+  "strategies": [
+    {
+      "id": "no_test",
+      "name": "No testing / no treatment",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "nt_root",
+        "name": "Disease status",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "nt_disease",
+            "name": "Disease untreated",
+            "type": "terminal",
+            "prob": "prevalence",
+            "cost": "untreated_disease_cost",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "utility",
+            "utility": "u_untreated",
+            "years": "1",
+            "children": []
+          },
+          {
+            "id": "nt_healthy",
+            "name": "No disease",
+            "type": "terminal",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "utility",
+            "utility": "u_healthy",
+            "years": "1",
+            "children": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "test_treat",
+      "name": "Test and treat positives",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "test_root",
+        "name": "Disease status",
+        "type": "chance",
+        "prob": "1",
+        "cost": "test_cost",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "has_disease",
+            "name": "Has disease",
+            "type": "chance",
+            "prob": "prevalence",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [
+              {
+                "id": "true_positive",
+                "name": "True positive → treated",
+                "type": "terminal",
+                "prob": "sensitivity",
+                "cost": "treatment_cost + treated_disease_cost",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "utility",
+                "utility": "u_treated",
+                "years": "1",
+                "children": []
+              },
+              {
+                "id": "false_negative",
+                "name": "False negative → untreated",
+                "type": "terminal",
+                "prob": "auto",
+                "cost": "untreated_disease_cost",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "utility",
+                "utility": "u_untreated",
+                "years": "1",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "no_disease",
+            "name": "No disease",
+            "type": "chance",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [
+              {
+                "id": "true_negative",
+                "name": "True negative",
+                "type": "terminal",
+                "prob": "specificity",
+                "cost": "0",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "utility",
+                "utility": "u_healthy",
+                "years": "1",
+                "children": []
+              },
+              {
+                "id": "false_positive",
+                "name": "False positive → treated",
+                "type": "terminal",
+                "prob": "auto",
+                "cost": "treatment_cost",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "utility",
+                "utility": "u_false_positive",
+                "years": "1",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "Illustrative test-and-treat example. Sensitivity and specificity are conditional on disease status; the tree also accounts for prevalence. False positives incur treatment cost and a utility penalty. This one-year example omits sequential tests, adherence and long-term sequelae; students can add branches or build a Markov model for those outcomes.",
+  "provenance": "ModelLab teaching example; all values and uncertainty assumptions are illustrative."
+}

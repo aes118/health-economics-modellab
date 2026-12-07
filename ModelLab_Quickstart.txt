@@ -1,0 +1,166 @@
+HEALTH ECONOMICS MODELLAB
+Student guide • Version 0.7 • 18 November 2026
+Anderson E. Stanciole
+
+1. CHOOSE A MODEL AND START WORK
+
+Open the downloaded ModelLab HTML in a desktop browser. It contains the editors, examples, calculations and Office export tools. Keep your project in a separate model file so that you can reopen it on another computer.
+
+Which model fits your question?
+New model choice        Use it when                                                               Start with
+Decision tree           A sequence of events ends in distinct outcomes.                           Two strategies and the first event in each.
+Markov model            The same population moves between health states over repeated intervals.  One cohort, its starting distribution and its transition matrix.
+Decision tree + Markov  A choice or chance event leads into a cohort process.                     Two alternatives, each with an editable cohort branch.
+
+From a question to a result
+1. Open New model. Choose Guided setup for a step-by-step draft, or Direct editor to work in the main workspace. To explore a completed model, open Examples.
+
+2. Name your strategies and choose outcome units before entering rewards. New models use USD. Changing a currency or outcome label leaves the entered numbers at their existing values.
+
+3. Build the structure, then open Input tables. Choose the strategy above the table. All strategies displays the alternatives together. In numerical grids, Enter moves down and Shift+Enter moves up. Paste a rectangular block of numbers into editable cells to enter a matrix or several terminal payoffs.
+
+4. Apply a guided draft before leaving it. Back retains the draft. Cancel returns to the previous model. In the direct editor, edit cells and use Undo or Redo to revisit a change.
+
+5. Run analysis, inspect the results and download Save model JSON. Reopen this file with Open model next time. Run again after editing an input.
+
+Read a tree diagram
+Symbol                                What it means
+Blue square · Decision                Choose one action. The first square already compares the strategies.
+Amber circle · Chance                 The outgoing branches are possible outcomes of this event.
+Green triangle · Terminal             The pathway ends and its final payoff is applied.
+Purple double circle with M · Markov  Entrants to this combined-model branch start a cohort process.
+
+For a first exercise, build the migraine tree on page 2. For a quick check of cohort arithmetic, use the standalone model on page 3.
+
+2. BUILD A MIGRAINE DECISION TREE
+
+Open New model → Guided setup → Decision tree. Name the strategies Sumatriptan and Caffeine/ergotamine. Set currency to Cost units, custom outcome to Expected utility and outcome unit to utility unit. The scores are per attack. Set willingness to pay (WTP) to 0 as a placeholder.
+
+Build the pathway once
+1. In Structure, name the first branching event Response to treatment, with outcomes Relief and No relief. Select Relief, then Another chance event follows. Name its outcomes No recurrence and Recurrence.
+
+2. Under No relief, add Endures attack and ER. Under ER, add Relief and Hospitalisation. If using the direct editor, choose Split into two outcomes. Both split actions move the old payoff to the new endpoints. Replace all five terminal payoffs below.
+
+3. Expand Reuse this pathway for another strategy and choose Copy pathway. In Input tables, clicking p shows a linked parameter. To give the copied arm a different relief probability, choose Use a separate value here before entering it. Otherwise a numeric edit updates the parameter in both arms.
+
+Enter conditional probabilities
+Event               Outcomes, in order          Sumatriptan  Caffeine/ergotamine
+Treatment response  Relief / No relief          .558 / .442  .379 / .621
+After relief        No recurrence / Recurrence  .594 / .406  .703 / .297
+After no relief     Endures attack / ER         .920 / .080  .920 / .080
+After ER            Relief / Hospitalisation    .998 / .002  .998 / .002
+
+Enter direct terminal payoffs
+Terminal pathway                Sumatriptan cost  Caffeine cost  Utility, both arms
+Relief, no recurrence           16.10             1.32           1.00
+Relief, recurrence              32.20             2.64           .90
+No relief, endures attack       16.10             1.32           -.30
+No relief, ER, relief           79.26             64.45          .10
+No relief, ER, hospitalisation  1172.00           1157.00        -.30
+
+The Sumatriptan hospitalisation path has probability .442 × .080 × .002 = .00007072.
+
+Before running, check strategy initial costs, all intermediate costs/effects and payoff times are zero. If you added a child directly, clear any starter effect left on its parent. In Pathway accounting, check five paths and a probability sum of 1 per arm. Sumatriptan yields 22.058039 cost units and 0.416861 utility per attack. Caffeine/ergotamine yields 4.713437 and 0.201276. The ICER is 80.453673 cost units per utility unit gained.
+
+3. FOLLOW ONE COHORT FOR TWO CYCLES
+
+Use a two-year example you can check by hand. In New model → Markov model, keep the three starter states, Well, Ill and Death, and the single strategy. Keep the cohort size at 1,000 and start everyone in Well.
+
+Set inputs in the selected strategy
+State at cycle start  To Well  To Ill  To Death  Annual cost (USD)  Utility
+Well                  .90      .10     0         100                1
+Ill                   0        .95     .05       1000               .60
+Death                 0        0       1         0                  0
+
+1. Check each transition row and the starting distribution sum to 1. Use auto in one cell per row to calculate the remainder. A death state is absorbing. Enter any one-off death-related cost as a transition cost.
+
+2. Set 2 cycles, 1 year per cycle, end-of-cycle state rewards, QALYs, and 0% for both discount rates. Set strategy initial cost to 25 and annual strategy cost to 0. Leave event costs and overrides empty.
+
+3. Apply if using the guided builder, then run. Open Cohort and cycles. In the trace, read each row as membership at one boundary. For example, 18.5% in Ill at the end of year 2 represents 185 people.
+
+Reconcile the trace with the rewards
+Boundary       Well   Ill  Death  Cost this period (USD/person)  QALYs this period
+Start          1,000  0    0      25 initial                     0
+End of year 1  900    100  0      190                            .960
+End of year 2  810    185  5      266                            .921
+
+At year 2, the cost contribution is (.810 × 100) + (.185 × 1,000) = 266. Total cost is 25 + 190 + 266 = 481 USD/person. Total outcome is 1.881 QALYs/person. One cohort gives a useful result on its own. Add another strategy when your question requires an incremental comparison.
+
+When you change the time scale
+Transition probabilities apply to the selected cycle. If you switch to monthly cycles, supply compatible monthly probabilities. State and treatment costs are annual rates scaled by years per cycle. Event costs accrue once per transition. Start, end and half-cycle timing control state occupancy used for rewards. The app discounts each cycle's rewards at its end.
+
+4. COMPARE TWO HIV TREATMENT STRATEGIES
+
+In Examples, open the standalone HIV Markov comparison. Select Monotherapy and inspect the transition matrix, then switch to Combination strategy. This historical teaching case measures life-years and uses historical GBP.
+
+Inspect the treatment assumption
+Everyone starts in A (CD4 200–500). B is CD4 below 200, C is AIDS, and D is death. Under monotherapy the annual A-to-B probability is .202. In the combination arm it is .202 × .509 = .102818 in cycles 1 and 2, then .202 from cycle 3. The staying probability is the remainder. Inspect the formula in the transition table and the parameters rr and treatment_cycles.
+
+Both arms receive annual zidovudine costing GBP 2,278 while alive. The combination arm adds GBP 2,086 for lamivudine in the first two cycles. The two-cycle limit on both benefit and additional drug cost is an explicit teaching assumption.
+
+Run and compare
+Use 20 annual cycles, end-of-cycle rewards, a 6% annual cost discount rate and 0% outcome discount. Compare combination with monotherapy.
+
+Strategy                       Cost/person (GBP)  Life-years/person
+Monotherapy                    44,613.850822      7.979173
+Combination strategy           50,553.807559      8.925505
+Combination minus monotherapy  5,939.956737       .946332
+
+Dividing the increments at full precision gives GBP 6,276.82 per life-year gained. At the example's WTP of GBP 20,000 per life-year, the combination strategy's incremental net monetary benefit is GBP 12,986.69 per person. The trace has 21 boundaries, from year 0 to year 20, and 20 periods of recurring rewards.
+
+Repeat with a decision before the cohorts
+Open the HIV treatment decision worked example. Each treatment branch starts its own cohort at time zero. Select the purple M, open Guided branch setup or Edit branch directly, inspect the branch, then apply and return. In an outer guided draft, apply the whole tree as well. Equivalent timings and rewards reproduce the table above.
+
+For a new combined model, choose Decision tree + Markov. A branch can also begin after a chance event or a delay. Process rewards are per entrant to that branch. If 20% of 1,000 people enter and half of those entrants are in a given state, its expected count is 100. The tree weights each process's contribution by reach and discounts from its entry year. Add the separate tree and entry payoffs once. A branch with zero reach can still have a conditional trace.
+
+5. INTERPRET COMPARISONS AND UNCERTAINTY
+
+Which strategy is preferred at this threshold?
+Choose the comparator and read increments as strategy minus comparator. In migraine, changing from caffeine/ergotamine to sumatriptan costs 17.344602 more per attack for .215585 more utility. An ICER answers how much each extra outcome unit costs. A decision also needs a defensible WTP per outcome unit. The example's zero placeholder ranks costs alone.
+
+What you see                   How to read it
+Lower cost and greater effect  The strategy dominates the comparator. A negative ratio alone does not identify which strategy dominates.
+Lower cost and lower effect    Weigh savings against outcome lost at your WTP.
+Equal effect                   The ratio is undefined. Compare costs directly.
+Net monetary benefit (NMB)     WTP × effect − cost. Higher NMB is preferred at that WTP.
+Efficient frontier             Sequential ICERs compare adjacent efficient strategies in order of effect. Extended dominance can remove an option even when no single option strictly dominates it.
+
+Which assumptions move the answer?
+1. In the standalone HIV example, select Monotherapy as comparator and Combination strategy as target. Open Parameters to inspect rr. Its base is .509, with illustrative bounds .4072 and .6108.
+
+2. In Sensitivity, select rr for a one-way run. Other parameters stay at base values. The tornado compares incremental NMB at the two endpoints. Use the curve to see what happens between them.
+
+3. For probabilistic sensitivity analysis (PSA), inspect the parameter distributions. The HIV example samples rr from a uniform distribution and lam_cost from a gamma distribution. Record the seed, number of draws, WTP and strategies. Use the same settings on a rerun to reproduce it.
+
+4. Each draw uses one sampled value per parameter across all strategies. Different parameters are sampled independently. The scatter shows target minus comparator. At each WTP the acceptability curve counts the fraction of draws in which each strategy has highest NMB, splitting ties. It describes uncertainty around the decision.
+
+Trees with decisions inside a strategy
+Under Internal decisions during PSA, Hold base-case choices fixed selects internal actions once using base values and base WTP. PSA keeps those actions across draws and thresholds. Re-optimise for each draw and WTP allows the action to depend on the sampled inputs, as if they were known at the decision. Record the mode used. Trees containing only chance events within strategies have no internal action to select. Methods background is available in Rothery et al. (2020), doi:10.1016/j.jval.2020.01.004.
+
+6. SAVE, REOPEN AND SHARE
+
+Choose a file for the next person
+What they need                     What to give them
+Run ModelLab offline               The single application HTML. Open it in a desktop browser.
+Continue editing a model           Save model JSON. Includes structure, formulas, parameter sources and analysis settings. The recipient opens it in ModelLab and reruns the model.
+Edit numeric assumptions in Excel  Excel inputs. Keeps the full model and maps editable cells back to its inputs.
+Check the calculations             Excel results. Includes strategy totals, available sensitivity outputs and all applicable cohort cycles, including initial costs.
+Present or print results           PowerPoint for slides, CSV for detailed tables, SVG for a vector figure, or Print / PDF.
+
+Make a change in Excel
+1. Run or validate the model and export Excel inputs. In Excel, read the instructions tab. Change one designated value cell, such as a base cost. Preserve the sheet names, identifiers and hidden model data. To change model structure, use ModelLab.
+
+2. Save the workbook as XLSX. Enter ModelLab expressions as text. If a calculation was done in Excel, paste its numeric result into the editable cell. Excel formula cells cannot be imported as ModelLab expressions.
+
+3. In ModelLab select Open model and choose the input workbook. Check its proposed changes before applying. Rerun and compare the new results. An Excel results workbook is a reporting snapshot.
+
+When a check fails
+Probability error. Identify the strategy, event or originating state, then check the outgoing probabilities at the stated cycle. Use at most one auto per row or group. Correct invalid ranges or sampled probabilities before rerunning sensitivity.
+
+Unexpected total. Check units, horizon and reward timing. For trees, sum the weighted terminal pathway contributions. For cohorts, add the initial cost and the discounted rewards across all cycles.
+
+Interrupted session. Open your downloaded JSON. For a partly complete model, review the issues, choose Open draft, correct the inputs and run again. After replacing a model, Restore previous workspace can recover the model you just replaced. With local storage blocked, that recovery lasts only for the current session.
+
+Sharing revised work. Use distinct filenames for your base and revised models and rerun before exporting results. Apply and return from a branch editor before exporting the complete comparison.
+
+ModelLab is an educational tool for decision trees and cohort models. Vaccine examples capture individual direct effects. Students should document assumptions and check results for their own research question. Created by Anderson E. Stanciole. Original software is MIT licensed. Original teaching content is CC BY 4.0. Identified third-party material retains its own terms. See About & licence for full notices, terms and suggested citation.

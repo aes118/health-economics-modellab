@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "id": "blank_tree",
+  "name": "New decision tree",
+  "type": "tree",
+  "description": "Build a custom treatment, diagnostic, prevention or service-delivery pathway.",
+  "settings": {
+    "cycles": 1,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "USD",
+    "discountCost": 0,
+    "discountEffect": 0,
+    "timing": "end",
+    "outcome": "qalys",
+    "wtp": 20000
+  },
+  "parameters": [
+    {
+      "name": "p_success",
+      "value": 0.6,
+      "low": 0.4,
+      "high": 0.8,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "new_success",
+      "value": 0.8,
+      "low": 0.6,
+      "high": 0.95,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    }
+  ],
+  "states": [],
+  "strategies": [
+    {
+      "id": "comparator",
+      "name": "Comparator",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "base_root",
+        "name": "Response to treatment",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "base_root_good",
+            "name": "Favourable outcome",
+            "type": "terminal",
+            "prob": "p_success",
+            "cost": "0",
+            "effect": "1",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": []
+          },
+          {
+            "id": "base_root_poor",
+            "name": "Unfavourable outcome",
+            "type": "terminal",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0.5",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "intervention",
+      "name": "Intervention",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "new_root",
+        "name": "Response to treatment",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "new_root_good",
+            "name": "Favourable outcome",
+            "type": "terminal",
+            "prob": "new_success",
+            "cost": "0",
+            "effect": "1",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": []
+          },
+          {
+            "id": "new_root_poor",
+            "name": "Unfavourable outcome",
+            "type": "terminal",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0.5",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": []
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "Replace the illustrative starter probabilities and outcomes and add chance, decision or terminal nodes. Starter costs are zero. Branch probabilities are conditional on their parent chance node. Costs and effects at each node are incremental and accumulate down each path.",
+  "provenance": "Blank teaching starter with illustrative placeholders."
+}

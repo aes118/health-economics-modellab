@@ -1,0 +1,461 @@
+{
+  "schemaVersion": 1,
+  "id": "migraine_tree",
+  "name": "Migraine treatment · course example",
+  "type": "tree",
+  "description": "One migraine attack: compare sumatriptan with caffeine/ergotamine through relief, recurrence, emergency care and hospitalisation.",
+  "settings": {
+    "cycles": 1,
+    "cycleLength": 1,
+    "cohort": 1,
+    "currency": "Cost units",
+    "discountCost": 0,
+    "discountEffect": 0,
+    "timing": "end",
+    "outcome": "custom",
+    "wtp": 0,
+    "outcomeLabel": "Expected utility",
+    "outcomeUnit": "utility unit"
+  },
+  "parameters": [
+    {
+      "name": "p_relief_sumatriptan",
+      "value": 0.558,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "p_relief_caffeine",
+      "value": 0.379,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "p_no_recurrence_sumatriptan",
+      "value": 0.594,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "p_no_recurrence_caffeine",
+      "value": 0.703,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "p_er_after_no_relief",
+      "value": 0.08,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "p_hospital_after_er",
+      "value": 0.002,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "cost_sumatriptan",
+      "value": 16.1,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "cost_sumatriptan_recurrence",
+      "value": 32.2,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "cost_sumatriptan_er",
+      "value": 79.26,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "cost_sumatriptan_hospital",
+      "value": 1172,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "cost_caffeine",
+      "value": 1.32,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "cost_caffeine_recurrence",
+      "value": 2.64,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "cost_caffeine_er",
+      "value": 64.45,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "cost_caffeine_hospital",
+      "value": 1157,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Value transcribed from the supplied migraine decision-tree slide. No uncertainty estimate is supplied."
+    },
+    {
+      "name": "utility_no_recurrence",
+      "value": 1,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Per-attack utility score from the slide; no duration is specified, so this is not a QALY payoff."
+    },
+    {
+      "name": "utility_recurrence",
+      "value": 0.9,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Per-attack utility score from the slide."
+    },
+    {
+      "name": "utility_no_relief",
+      "value": -0.3,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Negative utility score in the slide, used for enduring the attack and hospitalisation."
+    },
+    {
+      "name": "utility_er_relief",
+      "value": 0.1,
+      "low": "",
+      "high": "",
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Per-attack utility score from the slide."
+    }
+  ],
+  "states": [],
+  "strategies": [
+    {
+      "id": "sumatriptan",
+      "name": "Sumatriptan",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "suma_root",
+        "name": "Initial response",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "suma_relief",
+            "name": "Relief",
+            "type": "chance",
+            "prob": "p_relief_sumatriptan",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [
+              {
+                "id": "suma_no_recurrence",
+                "name": "No recurrence",
+                "type": "terminal",
+                "prob": "p_no_recurrence_sumatriptan",
+                "cost": "cost_sumatriptan",
+                "effect": "utility_no_recurrence",
+                "time": "0",
+                "payoffMode": "direct",
+                "utility": "1",
+                "years": "1",
+                "children": [],
+                "pathway": "A"
+              },
+              {
+                "id": "suma_recurrence",
+                "name": "Recurrence",
+                "type": "terminal",
+                "prob": "auto",
+                "cost": "cost_sumatriptan_recurrence",
+                "effect": "utility_recurrence",
+                "time": "0",
+                "payoffMode": "direct",
+                "utility": "1",
+                "years": "1",
+                "children": [],
+                "pathway": "B"
+              }
+            ]
+          },
+          {
+            "id": "suma_no_relief",
+            "name": "No relief",
+            "type": "chance",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [
+              {
+                "id": "suma_endures",
+                "name": "Endures attack",
+                "type": "terminal",
+                "prob": "auto",
+                "cost": "cost_sumatriptan",
+                "effect": "utility_no_relief",
+                "time": "0",
+                "payoffMode": "direct",
+                "utility": "1",
+                "years": "1",
+                "children": [],
+                "pathway": "C"
+              },
+              {
+                "id": "suma_er",
+                "name": "Emergency room",
+                "type": "chance",
+                "prob": "p_er_after_no_relief",
+                "cost": "0",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "direct",
+                "utility": "1",
+                "years": "1",
+                "children": [
+                  {
+                    "id": "suma_er_relief",
+                    "name": "Relief after emergency care",
+                    "type": "terminal",
+                    "prob": "auto",
+                    "cost": "cost_sumatriptan_er",
+                    "effect": "utility_er_relief",
+                    "time": "0",
+                    "payoffMode": "direct",
+                    "utility": "1",
+                    "years": "1",
+                    "children": [],
+                    "pathway": "D"
+                  },
+                  {
+                    "id": "suma_hospital",
+                    "name": "Hospitalisation",
+                    "type": "terminal",
+                    "prob": "p_hospital_after_er",
+                    "cost": "cost_sumatriptan_hospital",
+                    "effect": "utility_no_relief",
+                    "time": "0",
+                    "payoffMode": "direct",
+                    "utility": "1",
+                    "years": "1",
+                    "children": [],
+                    "pathway": "E"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "caffeine_ergotamine",
+      "name": "Caffeine/ergotamine",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "caff_root",
+        "name": "Initial response",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "caff_relief",
+            "name": "Relief",
+            "type": "chance",
+            "prob": "p_relief_caffeine",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [
+              {
+                "id": "caff_no_recurrence",
+                "name": "No recurrence",
+                "type": "terminal",
+                "prob": "p_no_recurrence_caffeine",
+                "cost": "cost_caffeine",
+                "effect": "utility_no_recurrence",
+                "time": "0",
+                "payoffMode": "direct",
+                "utility": "1",
+                "years": "1",
+                "children": [],
+                "pathway": "F"
+              },
+              {
+                "id": "caff_recurrence",
+                "name": "Recurrence",
+                "type": "terminal",
+                "prob": "auto",
+                "cost": "cost_caffeine_recurrence",
+                "effect": "utility_recurrence",
+                "time": "0",
+                "payoffMode": "direct",
+                "utility": "1",
+                "years": "1",
+                "children": [],
+                "pathway": "G"
+              }
+            ]
+          },
+          {
+            "id": "caff_no_relief",
+            "name": "No relief",
+            "type": "chance",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [
+              {
+                "id": "caff_endures",
+                "name": "Endures attack",
+                "type": "terminal",
+                "prob": "auto",
+                "cost": "cost_caffeine",
+                "effect": "utility_no_relief",
+                "time": "0",
+                "payoffMode": "direct",
+                "utility": "1",
+                "years": "1",
+                "children": [],
+                "pathway": "H"
+              },
+              {
+                "id": "caff_er",
+                "name": "Emergency room",
+                "type": "chance",
+                "prob": "p_er_after_no_relief",
+                "cost": "0",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "direct",
+                "utility": "1",
+                "years": "1",
+                "children": [
+                  {
+                    "id": "caff_er_relief",
+                    "name": "Relief after emergency care",
+                    "type": "terminal",
+                    "prob": "auto",
+                    "cost": "cost_caffeine_er",
+                    "effect": "utility_er_relief",
+                    "time": "0",
+                    "payoffMode": "direct",
+                    "utility": "1",
+                    "years": "1",
+                    "children": [],
+                    "pathway": "I"
+                  },
+                  {
+                    "id": "caff_hospital",
+                    "name": "Hospitalisation",
+                    "type": "terminal",
+                    "prob": "p_hospital_after_er",
+                    "cost": "cost_caffeine_hospital",
+                    "effect": "utility_no_relief",
+                    "time": "0",
+                    "payoffMode": "direct",
+                    "utility": "1",
+                    "years": "1",
+                    "children": [],
+                    "pathway": "J"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "One migraine attack per person. All costs are complete terminal-path costs; initial and intermediate node costs are zero, so costs are not counted twice. The slide labels outcomes as utility but supplies no duration: this model therefore reports expected utility scores, not QALYs or life-years. Negative utility scores are retained. Currency, price year and willingness to pay are not given; the currency label is Cost units and WTP defaults to zero, which makes NMB rank cost alone. Enter a justified threshold per utility unit before interpreting a threshold-based decision. Conditional probabilities are multiplied at full precision; displayed pathway probabilities and weighted totals in the slide contain rounding or inconsistencies. Exact model totals are 22.0580389728 cost units and 0.416860912 utility for sumatriptan, and 4.713437328 cost units and 0.201275956 utility for caffeine/ergotamine. The slide prints total costs 22.06 and 4.73 and utilities 0.41 and 0.20. No uncertainty ranges or distributions were supplied; all inputs remain fixed until the student adds justified uncertainty assumptions.",
+  "provenance": "User-supplied Migraine decision tree image: conditional branch probabilities, terminal pathway costs A–J and utility scores transcribed directly. No external clinical inputs or inferred duration were added."
+}

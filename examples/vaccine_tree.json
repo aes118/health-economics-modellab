@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "id": "vaccine_tree",
+  "name": "Vaccination · direct-effect model",
+  "type": "tree",
+  "description": "A static one-year vaccination comparison with vaccine efficacy, uptake and adverse events.",
+  "settings": {
+    "cycles": 1,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "USD",
+    "discountCost": 0,
+    "discountEffect": 0,
+    "timing": "end",
+    "outcome": "qalys",
+    "wtp": 20000
+  },
+  "parameters": [
+    {
+      "name": "infection_risk",
+      "value": 0.1,
+      "low": 0.05,
+      "high": 0.2,
+      "distribution": "beta",
+      "sd": 0.02,
+      "notes": ""
+    },
+    {
+      "name": "vaccine_efficacy",
+      "value": 0.7,
+      "low": 0.5,
+      "high": 0.9,
+      "distribution": "beta",
+      "sd": 0.08,
+      "notes": ""
+    },
+    {
+      "name": "uptake",
+      "value": 0.8,
+      "low": 0.6,
+      "high": 1,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "vaccine_cost",
+      "value": 50,
+      "low": 25,
+      "high": 100,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "infection_cost",
+      "value": 1000,
+      "low": 500,
+      "high": 2000,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "u_healthy",
+      "value": 1,
+      "low": 0.95,
+      "high": 1,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "u_infection",
+      "value": 0.8,
+      "low": 0.65,
+      "high": 0.9,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "ae_risk",
+      "value": 0.01,
+      "low": 0.001,
+      "high": 0.02,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "ae_cost",
+      "value": 100,
+      "low": 50,
+      "high": 200,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "ae_qaly_loss",
+      "value": 0.002,
+      "low": 0.001,
+      "high": 0.004,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    }
+  ],
+  "states": [],
+  "strategies": [
+    {
+      "id": "no_vaccination",
+      "name": "No vaccination programme",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "novax_root",
+        "name": "Infection outcome",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "novax_root_infection",
+            "name": "Infection",
+            "type": "terminal",
+            "prob": "infection_risk",
+            "cost": "infection_cost",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "utility",
+            "utility": "u_infection",
+            "years": "1",
+            "children": []
+          },
+          {
+            "id": "novax_root_well",
+            "name": "No infection",
+            "type": "terminal",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "utility",
+            "utility": "u_healthy",
+            "years": "1",
+            "children": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "vaccination",
+      "name": "Vaccination programme",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "vax_root",
+        "name": "Vaccine uptake",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "vaccinated",
+            "name": "Infection outcome",
+            "type": "chance",
+            "prob": "uptake",
+            "cost": "vaccine_cost + ae_risk * ae_cost",
+            "effect": "-ae_risk * ae_qaly_loss",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [
+              {
+                "id": "vaccinated_infection",
+                "name": "Infection",
+                "type": "terminal",
+                "prob": "infection_risk * (1 - vaccine_efficacy)",
+                "cost": "infection_cost",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "utility",
+                "utility": "u_infection",
+                "years": "1",
+                "children": []
+              },
+              {
+                "id": "vaccinated_well",
+                "name": "No infection",
+                "type": "terminal",
+                "prob": "auto",
+                "cost": "0",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "utility",
+                "utility": "u_healthy",
+                "years": "1",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "not_vaccinated",
+            "name": "Infection outcome",
+            "type": "chance",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [
+              {
+                "id": "not_vaccinated_infection",
+                "name": "Infection",
+                "type": "terminal",
+                "prob": "infection_risk",
+                "cost": "infection_cost",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "utility",
+                "utility": "u_infection",
+                "years": "1",
+                "children": []
+              },
+              {
+                "id": "not_vaccinated_well",
+                "name": "No infection",
+                "type": "terminal",
+                "prob": "auto",
+                "cost": "0",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "utility",
+                "utility": "u_healthy",
+                "years": "1",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "Entirely illustrative static direct-effect model. Vaccination reduces individual infection risk; uptake and expected adverse-event costs/losses are included. It does not estimate transmission, herd protection, changing force of infection or vaccine waning. Outcomes are one-year QALYs.",
+  "provenance": "ModelLab teaching example; no empirical disease- or vaccine-specific estimates."
+}

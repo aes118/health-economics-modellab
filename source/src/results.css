@@ -1,0 +1,72 @@
+/* The results views share one calculation. Switching view never changes a model input. */
+.result-view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 16px 0 20px;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--line, #ccd9dd);
+}
+.result-view-tabs button {
+  padding: 8px 14px;
+  background: transparent;
+  color: #304d59;
+  min-height: 40px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 4px 4px 0 0;
+  font: inherit;
+  font-weight: 600;
+}
+.result-view-tabs button[aria-selected=true] {
+  background: #eaf4f4;
+  color: #154e55;
+  border-bottom-color: #18676f;
+}
+.result-view[hidden] { display: none; }
+.result-view:focus-visible, .diagram-scroll [role=button]:focus-visible {
+  outline: 3px solid #176b76;
+  outline-offset: 2px;
+}
+.result-assumptions { margin: 8px 0 12px; color: #435a65; }
+.cea-reading, .cycle-explorer {
+  padding: 18px 21px;
+  margin-bottom: 15px;
+  border-radius: 9px;
+  border: 1px solid #c8dcdd;
+  background: #f3f9f8;
+  color: #183c43;
+}
+.cea-reading h3, .cycle-explorer h3 { margin: 0 0 5px; font-size: 18px; }
+.cea-reading p, .cycle-explorer .chart-note { margin: 5px 0; color: #34545e; }
+.cea-reading dl, .cycle-controls, .cycle-step { display: flex; flex-wrap: wrap; align-items: end; }
+.cea-reading dl { margin: 14px 0 0; gap: 10px 30px; }
+.cea-reading dt { font-size: 12px; color: #435c65; }
+.cea-reading dd { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.pair-reading { margin: 12px 0; line-height: 1.6; }
+.cycle-controls { gap: 10px; margin: 16px 0; }
+.cycle-controls label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; max-width: 100%; }
+.cycle-controls input { width: 8em; }
+.cycle-step { gap: 6px; }
+.cycle-step button { background: white; color: #24515d; border: 1px solid #c4d4d7; border-radius: 5px; min-height: 40px; padding: 7px 13px; }
+.cycle-explorer h4 { margin: 16px 0 8px; }
+.cycle-readout-grid { display: grid; gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+.cycle-readout-grid .data-table { background: #fff; min-width: 0; width: 100%; }
+.cycle-readout-grid th, .cycle-readout-grid td { white-space: normal; overflow-wrap: anywhere; }
+.cycle-readout-grid td { text-align: right; font-variant-numeric: tabular-nums; }
+.cycle-readout-grid th[scope=row] { font-weight: 500; }
+.cycle-explorer .cycle-readout-grid + .chart-note { margin-top: 8px; }
+.chart-toolbar .diagram-scale { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-weight: 500; }
+.diagram-scale select { min-height: 36px; padding: 4px 6px; }
+.results-table>.chart-note { margin: 0; padding: 0 17px 10px; }
+@media(max-width:760px) {
+  .cycle-readout-grid { grid-template-columns: 1fr; }
+  .result-view-tabs button { padding: 6px 10px; }
+  .cea-reading,.cycle-explorer { padding: 14px; }
+}
+@media print {
+  .result-view-tabs,.cycle-controls,.diagram-scale { display: none!important; }
+  .result-view[hidden] { display: block!important; }
+  .result-view + .result-view { break-before: page; }
+  .cycle-readout-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

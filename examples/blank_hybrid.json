@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "id": "blank_hybrid",
+  "name": "New decision tree + Markov",
+  "type": "tree",
+  "description": "Choose between two options, then follow a separate Markov cohort process in each branch.",
+  "settings": {
+    "cycles": 20,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "USD",
+    "discountCost": 0.03,
+    "discountEffect": 0.03,
+    "timing": "end",
+    "outcome": "qalys",
+    "wtp": 20000
+  },
+  "parameters": [
+    {
+      "name": "p_progress",
+      "value": 0.1,
+      "low": 0.05,
+      "high": 0.15,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "p_death",
+      "value": 0.05,
+      "low": 0.02,
+      "high": 0.08,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "rr",
+      "value": 0.7,
+      "low": 0.5,
+      "high": 0.9,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "intervention_cost",
+      "value": 100,
+      "low": 50,
+      "high": 150,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    }
+  ],
+  "states": [],
+  "strategies": [
+    {
+      "id": "comparator",
+      "name": "Comparator",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "markov_branch_1",
+        "name": "Comparator · Markov process",
+        "type": "markov",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [],
+        "markovModel": {
+          "schemaVersion": 1,
+          "id": "blank_markov_branch_1",
+          "name": "Comparator · Markov model",
+          "type": "markov",
+          "description": "Start with two living states and an absorbing death state.",
+          "settings": {
+            "cycles": 20,
+            "cycleLength": 1,
+            "cohort": 1000,
+            "currency": "USD",
+            "discountCost": 0.03,
+            "discountEffect": 0.03,
+            "timing": "end",
+            "outcome": "qalys",
+            "wtp": 20000
+          },
+          "parameters": [],
+          "states": [
+            {
+              "id": "well",
+              "name": "Well",
+              "initial": "1",
+              "cost": "100",
+              "utility": "1",
+              "death": false
+            },
+            {
+              "id": "ill",
+              "name": "Ill",
+              "initial": "0",
+              "cost": "1000",
+              "utility": "0.6",
+              "death": false
+            },
+            {
+              "id": "dead",
+              "name": "Death",
+              "initial": "0",
+              "cost": "0",
+              "utility": "0",
+              "death": true
+            }
+          ],
+          "strategies": [
+            {
+              "id": "comparator",
+              "name": "Comparator",
+              "initialCost": "0",
+              "cycleCost": "0",
+              "transitions": {
+                "well": {
+                  "well": "auto",
+                  "ill": "p_progress",
+                  "dead": "0"
+                },
+                "ill": {
+                  "well": "0",
+                  "ill": "auto",
+                  "dead": "p_death"
+                },
+                "dead": {
+                  "well": "0",
+                  "ill": "0",
+                  "dead": "1"
+                }
+              },
+              "transitionCosts": {},
+              "stateCosts": {},
+              "stateUtilities": {}
+            }
+          ],
+          "notes": "Replace the starter values with inputs for your own project. All numbers here are illustrative. Transition probabilities are per cycle; recurring state and strategy costs are annual rates.",
+          "provenance": "Blank teaching starter with illustrative placeholders."
+        }
+      }
+    },
+    {
+      "id": "intervention",
+      "name": "Intervention",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "markov_branch_2",
+        "name": "Intervention · Markov process",
+        "type": "markov",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [],
+        "markovModel": {
+          "schemaVersion": 1,
+          "id": "blank_markov_branch_2",
+          "name": "Intervention · Markov model",
+          "type": "markov",
+          "description": "Start with two living states and an absorbing death state.",
+          "settings": {
+            "cycles": 20,
+            "cycleLength": 1,
+            "cohort": 1000,
+            "currency": "USD",
+            "discountCost": 0.03,
+            "discountEffect": 0.03,
+            "timing": "end",
+            "outcome": "qalys",
+            "wtp": 20000
+          },
+          "parameters": [],
+          "states": [
+            {
+              "id": "well",
+              "name": "Well",
+              "initial": "1",
+              "cost": "100",
+              "utility": "1",
+              "death": false
+            },
+            {
+              "id": "ill",
+              "name": "Ill",
+              "initial": "0",
+              "cost": "1000",
+              "utility": "0.6",
+              "death": false
+            },
+            {
+              "id": "dead",
+              "name": "Death",
+              "initial": "0",
+              "cost": "0",
+              "utility": "0",
+              "death": true
+            }
+          ],
+          "strategies": [
+            {
+              "id": "intervention",
+              "name": "Intervention",
+              "initialCost": "0",
+              "cycleCost": "intervention_cost",
+              "transitions": {
+                "well": {
+                  "well": "auto",
+                  "ill": "p_progress * rr",
+                  "dead": "0"
+                },
+                "ill": {
+                  "well": "0",
+                  "ill": "auto",
+                  "dead": "p_death"
+                },
+                "dead": {
+                  "well": "0",
+                  "ill": "0",
+                  "dead": "1"
+                }
+              },
+              "transitionCosts": {},
+              "stateCosts": {},
+              "stateUtilities": {}
+            }
+          ],
+          "notes": "Replace the starter values with inputs for your own project. All numbers here are illustrative. Transition probabilities are per cycle; recurring state and strategy costs are annual rates.",
+          "provenance": "Blank teaching starter with illustrative placeholders."
+        }
+      }
+    }
+  ],
+  "notes": "Replace the starter values with inputs for your own project. All numbers here are illustrative. Transition probabilities are per cycle; recurring state and strategy costs are annual rates.\n\nAn initial decision compares the strategies. Each branch runs its own Markov cohort process. Shared parameters and uncertainty belong to the containing decision model; branch cycle counts, cycle lengths and state reward timing remain editable. All entry times and additional tree costs are initially zero, preserving the original Markov results.",
+  "provenance": "Blank teaching starter with illustrative placeholders.",
+  "modelKind": "hybrid"
+}

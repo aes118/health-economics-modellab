@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "id": "treatment_tree",
+  "name": "Treatment comparison · decision tree",
+  "type": "tree",
+  "description": "Compare current care with a new treatment using success and failure pathways.",
+  "settings": {
+    "cycles": 1,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "USD",
+    "discountCost": 0,
+    "discountEffect": 0,
+    "timing": "end",
+    "outcome": "qalys",
+    "wtp": 20000
+  },
+  "parameters": [
+    {
+      "name": "p_success_standard",
+      "value": 0.6,
+      "low": 0.5,
+      "high": 0.7,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "p_success_new",
+      "value": 0.8,
+      "low": 0.7,
+      "high": 0.9,
+      "distribution": "beta",
+      "sd": 0.06,
+      "notes": "Illustrative uncertainty."
+    },
+    {
+      "name": "cost_standard",
+      "value": 500,
+      "low": 400,
+      "high": 600,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "cost_new",
+      "value": 1500,
+      "low": 1200,
+      "high": 1800,
+      "distribution": "gamma",
+      "sd": 300,
+      "notes": ""
+    },
+    {
+      "name": "cost_failure",
+      "value": 4000,
+      "low": 3000,
+      "high": 5000,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "u_success",
+      "value": 0.9,
+      "low": 0.8,
+      "high": 1,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "u_failure",
+      "value": 0.5,
+      "low": 0.4,
+      "high": 0.6,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "years_followup",
+      "value": 1,
+      "low": 0.5,
+      "high": 2,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    }
+  ],
+  "states": [],
+  "strategies": [
+    {
+      "id": "standard",
+      "name": "Current treatment",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "standard_root",
+        "name": "Treatment outcome",
+        "type": "chance",
+        "prob": "1",
+        "cost": "cost_standard",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "standard_root_success",
+            "name": "Treatment succeeds",
+            "type": "terminal",
+            "prob": "p_success_standard",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "utility",
+            "utility": "u_success",
+            "years": "years_followup",
+            "children": []
+          },
+          {
+            "id": "standard_root_failure",
+            "name": "Treatment fails",
+            "type": "terminal",
+            "prob": "auto",
+            "cost": "cost_failure",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "utility",
+            "utility": "u_failure",
+            "years": "years_followup",
+            "children": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "new",
+      "name": "New treatment",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "new_root",
+        "name": "Treatment outcome",
+        "type": "chance",
+        "prob": "1",
+        "cost": "cost_new",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "new_root_success",
+            "name": "Treatment succeeds",
+            "type": "terminal",
+            "prob": "p_success_new",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "utility",
+            "utility": "u_success",
+            "years": "years_followup",
+            "children": []
+          },
+          {
+            "id": "new_root_failure",
+            "name": "Treatment fails",
+            "type": "terminal",
+            "prob": "auto",
+            "cost": "cost_failure",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "utility",
+            "utility": "u_failure",
+            "years": "years_followup",
+            "children": []
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "Entirely illustrative input values. Each treatment cost is paid once at the strategy root. Failure incurs additional costs. Utilities apply over the terminal duration. Base outputs: current treatment cost 2100, QALYs 0.74; new treatment cost 2300, QALYs 0.82; ICER 2500 per QALY.",
+  "provenance": "ModelLab teaching example; not a clinical or economic estimate."
+}

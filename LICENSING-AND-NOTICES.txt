@@ -1,0 +1,57 @@
+MODELLAB LICENSING AND THIRD-PARTY NOTICES
+Version 0.7 | 18 November 2026
+
+Creator: Anderson E. Stanciole
+
+SCOPE
+The software implementation, including the HTML/CSS/JavaScript code, calculation engine, original example-model code, and build/test scripts, is licensed under the MIT Licence. Original explanatory and teaching text is covered separately by CC BY 4.0, as described alongside.
+
+Except where third-party material is identified, original explanatory and teaching text created for ModelLab, including the Guide, Quickstart and interface explanations, is licensed under CC BY 4.0. This grants only rights that Anderson E. Stanciole has authority to license. Keep appropriate credit and supplied notices, link to the licence, and indicate changes when sharing this content; do not impose restrictions that prevent recipients from exercising the licensed rights.
+
+MIT licence: https://opensource.org/license/mit
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Full texts are included as LICENSE-MIT.txt and LICENSE-CC-BY-4.0.txt.
+
+PURPOSE AND PERMITTED USE
+Developed by Anderson E. Stanciole for academic teaching and student projects in health economics. Students and other users are encouraged to continue using, adapting and sharing ModelLab beyond the course.
+
+You may use, modify and share the tool for academic, research, professional and commercial purposes under the licences below. Its educational purpose does not limit these permissions.
+
+ATTRIBUTION AND STUDENT-CREATED WORK
+Retain the copyright and MIT permission notice when distributing copies or substantial portions of the software. The suggested citation and acknowledgement below are requests for good academic practice, not additional conditions on the MIT licence or a requirement to cite every software output. CC BY attribution obligations apply when sharing covered original teaching content. Using ModelLab does not place your independently created models, data or results under either licence; rights in third-party inputs remain with their owners.
+
+Suggested citation:
+Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.7) [Computer software].
+
+Suggested acknowledgement:
+This analysis was developed using Health Economics ModelLab (version 0.7), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.
+
+USE AND RESPONSIBILITY
+1. ModelLab was developed for academic teaching and student projects in health economics, with continued use beyond the course encouraged.
+
+2. The tool and its original teaching content are provided as is, without warranties concerning accuracy or suitability for a particular purpose, to the extent permitted by applicable law. The full licences below set out the warranty disclaimers and limitations of liability.
+
+3. Users are responsible for checking their data, assumptions, model structure, calculations and results before using an analysis to inform real-world decisions.
+
+4. Acknowledging ModelLab or Anderson E. Stanciole does not imply the creator's endorsement of a user's analysis, modified version or conclusions.
+
+THIRD-PARTY SOURCES
+The HIV and migraine teaching examples draw on supplied course materials. The HIV example identifies Chancellor et al. (1997) and the Briggs Exercise 2.5 implementation in the rdecision documentation; the migraine inputs were transcribed from the supplied Migraine decision tree image. Source acknowledgements and modelling assumptions are retained in each example's notes and provenance. The licences on this page do not relicense third-party material or grant rights in third-party trademarks. Retain relevant source credits and check any applicable permissions when redistributing material from those sources. ModelLab does not claim ownership of underlying numerical facts.
+
+HIV reference implementation:
+https://cran.r-project.org/web/packages/rdecision/vignettes/SM01-HIV.html
+
+The full Creative Commons legal code is reproduced from:
+https://creativecommons.org/licenses/by/4.0/legalcode.txt
+Creative Commons dedicates its legal code to the public domain under CC0;
+its trademarks remain subject to its trademark policy.
+
+This notice explains the scope and purpose of the standard licences. It does
+not add conditions to, or replace, their full legal terms.
+
+Bundled export software
+
+ExcelJS 4.4.0 and PptxGenJS 4.0.1 are included for offline Excel and PowerPoint
+exports, with supporting components including JSZip (used under its MIT option).
+Their original notices are retained in THIRD-PARTY-LICENCES.txt and in the app.
+These notices do not relicense ModelLab's original code or teaching content.

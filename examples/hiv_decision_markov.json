@@ -1,0 +1,373 @@
+{
+  "schemaVersion": 1,
+  "id": "hiv_decision_markov",
+  "name": "HIV treatment decision · Markov branches",
+  "type": "tree",
+  "description": "Compare monotherapy with combination treatment at an explicit decision node, with the checked HIV Markov process in each branch.",
+  "settings": {
+    "cycles": 20,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "GBP",
+    "discountCost": 0.06,
+    "discountEffect": 0,
+    "timing": "end",
+    "outcome": "lifeYears",
+    "wtp": 20000
+  },
+  "parameters": [
+    {
+      "name": "p_ab",
+      "value": 0.202,
+      "low": 0.18,
+      "high": 0.22,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "p_ac",
+      "value": 0.067,
+      "low": 0.05,
+      "high": 0.08,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "p_ad",
+      "value": 0.01,
+      "low": 0.008,
+      "high": 0.012,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "p_bc",
+      "value": 0.407,
+      "low": 0.35,
+      "high": 0.45,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "p_bd",
+      "value": 0.012,
+      "low": 0.01,
+      "high": 0.015,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "p_cd",
+      "value": 0.25,
+      "low": 0.2,
+      "high": 0.3,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "rr",
+      "value": 0.509,
+      "low": 0.4072,
+      "high": 0.6108,
+      "distribution": "uniform",
+      "sd": "",
+      "notes": "PSA range is an illustrative teaching assumption, not an estimate from the slide."
+    },
+    {
+      "name": "treatment_cycles",
+      "value": 2,
+      "low": 1,
+      "high": 5,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": "Combination effect and lamivudine costs apply for this many cycles."
+    },
+    {
+      "name": "cost_A",
+      "value": 2756,
+      "low": 2204.8,
+      "high": 3307.2,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "cost_B",
+      "value": 3052,
+      "low": 2441.6,
+      "high": 3662.4,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "cost_C",
+      "value": 9007,
+      "low": 7205.6,
+      "high": 10808.4,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "azt_cost",
+      "value": 2278,
+      "low": 1822.4,
+      "high": 2733.6,
+      "distribution": "fixed",
+      "sd": "",
+      "notes": ""
+    },
+    {
+      "name": "lam_cost",
+      "value": 2086,
+      "low": 1668.8,
+      "high": 2503.2,
+      "distribution": "gamma",
+      "sd": 417.2,
+      "notes": "20% cost SD is illustrative for the PSA demonstration."
+    }
+  ],
+  "states": [],
+  "strategies": [
+    {
+      "id": "mono",
+      "name": "Monotherapy",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "markov_branch_1",
+        "name": "Monotherapy · Markov process",
+        "type": "markov",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [],
+        "markovModel": {
+          "schemaVersion": 1,
+          "id": "hiv_markov_branch_1",
+          "name": "Monotherapy · Markov model",
+          "type": "markov",
+          "description": "Recreates the course HIV model: two years of combination treatment, then monotherapy.",
+          "settings": {
+            "cycles": 20,
+            "cycleLength": 1,
+            "cohort": 1000,
+            "currency": "GBP",
+            "discountCost": 0.06,
+            "discountEffect": 0,
+            "timing": "end",
+            "outcome": "lifeYears",
+            "wtp": 20000
+          },
+          "parameters": [],
+          "states": [
+            {
+              "id": "A",
+              "name": "A · CD4 200–500",
+              "initial": "1",
+              "cost": "cost_A",
+              "utility": "1",
+              "death": false
+            },
+            {
+              "id": "B",
+              "name": "B · CD4 below 200",
+              "initial": "0",
+              "cost": "cost_B",
+              "utility": "1",
+              "death": false
+            },
+            {
+              "id": "C",
+              "name": "C · AIDS",
+              "initial": "0",
+              "cost": "cost_C",
+              "utility": "1",
+              "death": false
+            },
+            {
+              "id": "D",
+              "name": "Death",
+              "initial": "0",
+              "cost": "0",
+              "utility": "0",
+              "death": true
+            }
+          ],
+          "strategies": [
+            {
+              "id": "mono",
+              "name": "Monotherapy",
+              "initialCost": "0",
+              "cycleCost": "azt_cost",
+              "transitions": {
+                "A": {
+                  "A": "auto",
+                  "B": "p_ab",
+                  "C": "p_ac",
+                  "D": "p_ad"
+                },
+                "B": {
+                  "A": "0",
+                  "B": "auto",
+                  "C": "p_bc",
+                  "D": "p_bd"
+                },
+                "C": {
+                  "A": "0",
+                  "B": "0",
+                  "C": "auto",
+                  "D": "p_cd"
+                },
+                "D": {
+                  "A": "0",
+                  "B": "0",
+                  "C": "0",
+                  "D": "1"
+                }
+              },
+              "transitionCosts": {},
+              "stateCosts": {},
+              "stateUtilities": {}
+            }
+          ],
+          "notes": "Historical teaching model. Annual probabilities and costs follow the supplied slide; death remains absorbing. Utilities of 1 represent survival rewards, not measured health-state quality of life. The default outcome is life-years. Sensitivity bounds and PSA distributions are illustrative. Transition probabilities stay fixed in the default PSA; only RR and lamivudine cost are sampled.",
+          "provenance": "Supplied course slide based on Chancellor et al. (1997); additional evaluation settings checked against Briggs Exercise 2.5 reimplementation: https://cran.r-project.org/web/packages/rdecision/vignettes/SM01-HIV.html. Expected base outputs: monotherapy cost 44613.850822 and 7.979172682 LY; combination cost 50553.807559 and 8.925505082 LY; ICER 6276.818521 per LY."
+        }
+      }
+    },
+    {
+      "id": "combo",
+      "name": "Combination strategy",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "markov_branch_2",
+        "name": "Combination strategy · Markov process",
+        "type": "markov",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [],
+        "markovModel": {
+          "schemaVersion": 1,
+          "id": "hiv_markov_branch_2",
+          "name": "Combination strategy · Markov model",
+          "type": "markov",
+          "description": "Recreates the course HIV model: two years of combination treatment, then monotherapy.",
+          "settings": {
+            "cycles": 20,
+            "cycleLength": 1,
+            "cohort": 1000,
+            "currency": "GBP",
+            "discountCost": 0.06,
+            "discountEffect": 0,
+            "timing": "end",
+            "outcome": "lifeYears",
+            "wtp": 20000
+          },
+          "parameters": [],
+          "states": [
+            {
+              "id": "A",
+              "name": "A · CD4 200–500",
+              "initial": "1",
+              "cost": "cost_A",
+              "utility": "1",
+              "death": false
+            },
+            {
+              "id": "B",
+              "name": "B · CD4 below 200",
+              "initial": "0",
+              "cost": "cost_B",
+              "utility": "1",
+              "death": false
+            },
+            {
+              "id": "C",
+              "name": "C · AIDS",
+              "initial": "0",
+              "cost": "cost_C",
+              "utility": "1",
+              "death": false
+            },
+            {
+              "id": "D",
+              "name": "Death",
+              "initial": "0",
+              "cost": "0",
+              "utility": "0",
+              "death": true
+            }
+          ],
+          "strategies": [
+            {
+              "id": "combo",
+              "name": "Combination strategy",
+              "initialCost": "0",
+              "cycleCost": "azt_cost + if(cycle <= treatment_cycles, lam_cost, 0)",
+              "transitions": {
+                "A": {
+                  "A": "auto",
+                  "B": "p_ab * if(cycle <= treatment_cycles, rr, 1)",
+                  "C": "p_ac * if(cycle <= treatment_cycles, rr, 1)",
+                  "D": "p_ad * if(cycle <= treatment_cycles, rr, 1)"
+                },
+                "B": {
+                  "A": "0",
+                  "B": "auto",
+                  "C": "p_bc * if(cycle <= treatment_cycles, rr, 1)",
+                  "D": "p_bd * if(cycle <= treatment_cycles, rr, 1)"
+                },
+                "C": {
+                  "A": "0",
+                  "B": "0",
+                  "C": "auto",
+                  "D": "p_cd * if(cycle <= treatment_cycles, rr, 1)"
+                },
+                "D": {
+                  "A": "0",
+                  "B": "0",
+                  "C": "0",
+                  "D": "1"
+                }
+              },
+              "transitionCosts": {},
+              "stateCosts": {},
+              "stateUtilities": {}
+            }
+          ],
+          "notes": "Historical teaching model. Annual probabilities and costs follow the supplied slide; death remains absorbing. Utilities of 1 represent survival rewards, not measured health-state quality of life. The default outcome is life-years. Sensitivity bounds and PSA distributions are illustrative. Transition probabilities stay fixed in the default PSA; only RR and lamivudine cost are sampled.",
+          "provenance": "Supplied course slide based on Chancellor et al. (1997); additional evaluation settings checked against Briggs Exercise 2.5 reimplementation: https://cran.r-project.org/web/packages/rdecision/vignettes/SM01-HIV.html. Expected base outputs: monotherapy cost 44613.850822 and 7.979172682 LY; combination cost 50553.807559 and 8.925505082 LY; ICER 6276.818521 per LY."
+        }
+      }
+    }
+  ],
+  "notes": "Historical teaching model. Annual probabilities and costs follow the supplied slide; death remains absorbing. Utilities of 1 represent survival rewards, not measured health-state quality of life. The default outcome is life-years. Sensitivity bounds and PSA distributions are illustrative. Transition probabilities stay fixed in the default PSA; only RR and lamivudine cost are sampled.\n\nAn initial decision compares the strategies. Each branch runs its own Markov cohort process. Shared parameters and uncertainty belong to the containing decision model; branch cycle counts, cycle lengths and state reward timing remain editable. All entry times and additional tree costs are initially zero, preserving the original Markov results.",
+  "provenance": "Supplied course slide based on Chancellor et al. (1997); additional evaluation settings checked against Briggs Exercise 2.5 reimplementation: https://cran.r-project.org/web/packages/rdecision/vignettes/SM01-HIV.html. Expected base outputs: monotherapy cost 44613.850822 and 7.979172682 LY; combination cost 50553.807559 and 8.925505082 LY; ICER 6276.818521 per LY.",
+  "modelKind": "hybrid"
+}
