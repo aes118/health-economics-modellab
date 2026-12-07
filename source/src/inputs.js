@@ -88,6 +88,14 @@
     const preview = options.group ? {kind:'probability', group:options.group, index:options.index,derived} : {kind:'expression', path, scope:options.scope || rootScope(state.project), cycle:options.cycle, fallback:options.fallback ?? '0',derived};
     const meta = Object.assign({kind:'expression'}, options);
     const expressionId = 'mi-' + state.id + '-x' + state.expressions.length;
+    if (state.options.student) {
+      // Edit the expression at this exact model path, including old parameter references.
+      // The evaluated number is a preview. It must never be an editor for a global parameter.
+      state.expressions.push({id:expressionId,path,fallback:options.fallback ?? '0'});
+      return '<div class="mi-expression" data-mi-expression="' + expressionId + '"><div class="mi-cell-value">' +
+        field(state, path, label, meta) + '<span class="mi-evaluation" title="Calculated value">= ' +
+        computed(state,preview) + '</span></div></div>';
+    }
     let html;
     if (shared) {
       const p = state.project.parameters[parameterIndex];
@@ -212,6 +220,7 @@
   function markovExtras(state, scope) {
     const p = get(state.project, scope.path) || state.project, states = p.states || [];
     let overrides = '', events = '', hasOverrides = false, hasEvents = false;
+    const student = state.options.student;
     strategiesFor(state, scope).forEach(({strategy,index:si}) => {
       if (state.selectedStrategyId === 'all' && !scope.path.length) {
         overrides += '<tr class="mi-strategy-row"><th colspan="3" scope="rowgroup">' + esc(strategy.name) + '</th></tr>';
@@ -220,7 +229,15 @@
       states.forEach((s) => {
         const label = strategy.name + ' — ' + s.name;
         if (own(strategy.stateCosts,s.id) || own(strategy.stateUtilities,s.id)) hasOverrides = true;
-        overrides += '<tr><th scope="row">' + esc(s.name) + '</th><td>' + expression(state, scope.path.concat('strategies', si, 'stateCosts', s.id), label + ' annual state cost override', {scope, fallback:'', optional:true, disabled:!!s.death, min:s.death ? 0 : undefined, max:s.death ? 0 : undefined, placeholder:'Shared'}) + '</td><td>' + expression(state, scope.path.concat('strategies', si, 'stateUtilities', s.id), label + ' utility override', {scope, fallback:'', optional:true, disabled:!!s.death, min:s.death ? 0 : undefined, max:s.death ? 0 : undefined, placeholder:'Shared'}) + '</td></tr>';
+        const cost = expression(state, scope.path.concat('strategies', si, 'stateCosts', s.id), label + (student ? ' annual state cost' : ' annual state cost override'), {
+          scope, fallback:student ? (s.cost ?? '0') : '', optional:true, disabled:!!s.death,
+          min:s.death ? 0 : undefined, max:s.death ? 0 : undefined, placeholder:student ? '' : 'Shared'
+        });
+        const utility = expression(state, scope.path.concat('strategies', si, 'stateUtilities', s.id), label + (student ? ' utility weight' : ' utility override'), {
+          scope, fallback:student ? (s.utility ?? (s.death ? '0' : '1')) : '', optional:true, disabled:!!s.death,
+          min:s.death ? 0 : undefined, max:s.death ? 0 : undefined, placeholder:student ? '' : 'Shared'
+        });
+        overrides += '<tr><th scope="row">' + esc(s.name) + '</th><td>' + cost + '</td><td>' + utility + '</td></tr>';
         states.forEach((to) => {
           const value = strategy.transitionCosts?.[s.id]?.[to.id];
           if (value != null && String(value).trim() && String(value).trim() !== '0') hasEvents = true;
@@ -228,9 +245,18 @@
         });
       });
     });
-    return '<details class="mi-details" data-mi-detail="' + esc(pathKey(scope.path) + '-overrides') + '"' + (hasOverrides ? ' open' : '') + '><summary>Strategy-specific state overrides' + (hasOverrides ? ' · entries present' : '') + '</summary><p class="mi-help">Replaces a shared value for this strategy. Empty uses the shared value; zero is an override.</p>' + table(scope.label + ' — optional state overrides', ['State', 'Annual cost override', 'Utility override'], overrides) + '</details>' + '<details class="mi-details" data-mi-detail="' + esc(pathKey(scope.path) + '-events') + '"' + (hasEvents ? ' open' : '') + '><summary>Transition event costs' + (hasEvents ? ' · entries present' : '') + '</summary><p class="mi-help">Paid per transition, including self-transitions, in addition to recurring costs. Discounted at cycle end.</p>' + table(scope.label + ' — transition event costs', ['Transition', 'Event cost (' + currency(state) + ')'], events) + '</details>';
+    const stateRewards = student
+      ? section('State costs and utilities', '', table(scope.label + ' - state costs and utilities', ['State', 'Annual cost (' + currency(state) + ')', 'Utility'], overrides))
+      : '<details class="mi-details" data-mi-detail="' + esc(pathKey(scope.path) + '-overrides') + '"' + (hasOverrides ? ' open' : '') + '><summary>Strategy-specific state overrides' + (hasOverrides ? ' · entries present' : '') + '</summary><p class="mi-help">Replaces a shared value for this strategy. Empty uses the shared value; zero is an override.</p>' + table(scope.label + ' — optional state overrides', ['State', 'Annual cost override', 'Utility override'], overrides) + '</details>';
+    const eventCosts = '<details class="mi-details" data-mi-detail="' + esc(pathKey(scope.path) + '-events') + '"' + (hasEvents ? ' open' : '') + '><summary>Transition event costs' + (hasEvents ? ' · entries present' : '') + '</summary><p class="mi-help">Paid per transition, including self-transitions, in addition to recurring costs. Discounted at cycle end.</p>' + table(scope.label + ' — transition event costs', ['Transition', 'Event cost (' + currency(state) + ')'], events) + '</details>';
+    return stateRewards + eventCosts;
   }
   function markovInputs(state, scope, probabilities, rewards) {
+    if (state.options.student) {
+      let html = probabilities ? stateTable(state, scope, true, false) + transitionTables(state, scope) : '';
+      if (rewards) html += strategyCosts(state, scope, true) + markovExtras(state, scope);
+      return html;
+    }
     let html = stateTable(state, scope, probabilities, rewards);
     if (probabilities) html += transitionTables(state, scope);
     if (rewards) html += strategyCosts(state, scope, true) + markovExtras(state, scope);
@@ -409,14 +435,19 @@
     const part = state.options.section || 'all', all = part === 'all', probabilities = all || part === 'probabilities', rewards = all || part === 'rewards', settings = all || part === 'settings', p = state.project, scope = rootScope(p);
     state.fields = []; state.outputs = []; state.groups = []; state.expressions = []; state.disclosures = [];
     const strategies = p.strategies || [];
-    let html = '<div class="mi-toolbar">' + (strategies.length > 1 && part !== 'settings' ? '<label class="mi-strategy-control" for="mi-' + state.id + '-strategy">Strategy<select id="mi-' + state.id + '-strategy" data-mi-strategy aria-label="Strategy shown in input tables">' + strategies.map((s) => '<option value="' + esc(s.id) + '"' + (state.selectedStrategyId === s.id ? ' selected' : '') + '>' + esc(s.name || s.id) + '</option>').join('') + '<option value="all"' + (state.selectedStrategyId === 'all' ? ' selected' : '') + '>All strategies</option></select></label>' : '<span class="mi-selection-label">' + esc(part === 'settings' ? 'Shared model settings' : strategies[0]?.name || 'Model inputs') + '</span>') + '<label class="mi-details-toggle"><input type="checkbox" data-mi-show-details aria-label="Show formulas and details"' + (state.showDetails ? ' checked' : '') + '>Show formulas and details</label></div><p class="mi-key"><span class="mi-param-marker" aria-hidden="true">p</span> = shared input; edits update every use. ƒ = calculated (read only). Use <strong>Show formulas and details</strong> to edit expressions.</p><p class="mi-validation-summary" data-mi-summary role="status" aria-live="polite" hidden></p>';
-    if (probabilities || (p.type === 'tree' && rewards)) html += '<p class="mi-entry-hint">Probability, transition and terminal tables accept a block of numbers copied from a spreadsheet. Start in its top-left input. Enter moves down a column, Shift+Enter moves up.</p>';
+    let html = '<div class="mi-toolbar">' + (strategies.length > 1 && part !== 'settings' ? '<label class="mi-strategy-control" for="mi-' + state.id + '-strategy">Strategy<select id="mi-' + state.id + '-strategy" data-mi-strategy aria-label="Strategy shown in input tables">' + strategies.map((s) => '<option value="' + esc(s.id) + '"' + (state.selectedStrategyId === s.id ? ' selected' : '') + '>' + esc(s.name || s.id) + '</option>').join('') + '<option value="all"' + (state.selectedStrategyId === 'all' ? ' selected' : '') + '>All strategies</option></select></label>' : '<span class="mi-selection-label">' + esc(part === 'settings' ? 'Shared model settings' : strategies[0]?.name || 'Model inputs') + '</span>');
+    if (state.options.student) html += '</div>';
+    else html += '<label class="mi-details-toggle"><input type="checkbox" data-mi-show-details aria-label="Show formulas and details"' + (state.showDetails ? ' checked' : '') + '>Show formulas and details</label></div><p class="mi-key"><span class="mi-param-marker" aria-hidden="true">p</span> = shared input; edits update every use. ƒ = calculated (read only). Use <strong>Show formulas and details</strong> to edit expressions.</p>';
+    html += '<p class="mi-validation-summary" data-mi-summary role="status" aria-live="polite" hidden></p>';
+    if (!state.options.student && (probabilities || (p.type === 'tree' && rewards))) html += '<p class="mi-entry-hint">Probability, transition and terminal tables accept a block of numbers copied from a spreadsheet. Start in its top-left input. Enter moves down a column, Shift+Enter moves up.</p>';
     if (p.type === 'tree') { if (probabilities) html += probabilityGroups(state); if (rewards) html += treeRewards(state); }
     else if (probabilities || rewards) html += markovInputs(state, scope, probabilities, rewards);
     scopesFor(p).filter((branch) => state.selectedStrategyId === 'all' || branch.strategyId === state.selectedStrategyId).forEach((branch, bi) => {
-      html += '<details class="mi-details mi-branch" data-mi-detail="branch-' + bi + '"><summary>Cohort inputs: ' + esc(branch.label) + '</summary>' + ((probabilities || rewards) ? markovInputs(state, branch, probabilities, rewards) : '') + (settings ? settingsTable(state, branch, true) : '') + '</details>';
+      const direct = state.options.student && branch.nodePath.length === 3;
+      const label = direct ? p.strategies[branch.nodePath[1]].name : branch.label;
+      html += '<details class="mi-details mi-branch" data-mi-detail="branch-' + bi + '"><summary>Cohort inputs: ' + esc(label) + '</summary>' + ((probabilities || rewards) ? markovInputs(state, branch, probabilities, rewards) : '') + (settings ? settingsTable(state, branch, true) : '') + '</details>';
     });
-    html += parameterTable(state, part === 'settings');
+    if (!state.options.student) html += parameterTable(state, part === 'settings');
     if (settings) html += settingsTable(state, scope, false);
     return html;
   }
@@ -498,7 +529,7 @@
           const cells = dest ? rowCells(dest) : [];
           if (pos.startColumn + width > cells.length) throw Error('The block extends past this table or strategy. Select a smaller block.');
           row.forEach((rawValue,j) => {
-            const value = rawValue.trim(), cell = cells[pos.startColumn + j];
+            const value = (state.options.student ? rawValue.replace(/^\s*=/, '') : rawValue).trim(), cell = cells[pos.startColumn + j];
             const fields = primaryFields(cell), input = fields[0];
             const description = 'Clipboard row ' + (i+1) + ', column ' + (j+1) + ': ';
             const meta = input && state.fields.find(f => f.id === input.dataset.miField);
@@ -509,7 +540,13 @@
             const old = read(state,meta.path,meta.fallback);
             const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) && Number.isFinite(Number(value));
             const auto = value.toLowerCase() === 'auto' && !!meta.group;
-            if (!numeric && !auto) throw Error(description + 'enter a number' + (meta.group ? ' or auto.' : '.'));
+            if (!numeric && !auto) {
+              if (!state.options.student || meta.kind !== 'expression' || !value) throw Error(description + 'enter a number' + (meta.group ? ' or auto.' : '.'));
+              try {
+                const result = evaluate(state, value, meta.scope, meta.cycle);
+                if (meta.group && (result < 0 || result > 1)) throw Error('Probability must be between 0 and 1.');
+              } catch (error) { throw Error(description + error.message); }
+            }
             const same = numeric && String(old).trim() !== '' && Number(old) === Number(value) || String(old).trim() === value;
             if (same) return;
             if (meta.disabled || input.disabled) throw Error(description + 'this input is locked.');
@@ -624,7 +661,9 @@
       event.stopPropagation();
       const meta = state.fields.find((f) => f.id === input.getAttribute('data-mi-field'));
       if (!meta || meta.disabled || input.disabled) return;
-      const oldProject = state.project, oldValue = get(oldProject, meta.path), raw = input.value;
+      const oldProject = state.project, oldValue = get(oldProject, meta.path);
+      const raw = state.options.student && meta.kind === 'expression' ? input.value.replace(/^\s*=/, '').trim() : input.value;
+      if (raw !== input.value) input.value = raw;
       const remove = !!meta.optional && !raw.trim();
       const value = meta.kind === 'number' && raw.trim() !== '' && Number.isFinite(Number(raw)) ? Number(raw) : raw;
       if ((remove && oldValue === undefined) || (!remove && oldValue === value)) { refreshComputed(state); return; }
@@ -638,7 +677,7 @@
           const text=String(value ?? '').trim();
           return (state.project.parameters || []).some((p)=>p.name===text) ? 'shared' : text==='' || Number.isFinite(Number(text)) || text.toLowerCase()==='auto' ? 'literal' : 'derived';
         };
-        if (meta.redraw || (meta.kind === 'expression' && (shape(oldValue) !== shape(raw) || shape(raw) === 'shared'))) redraw(state, {path:pathKey(meta.path),start:input.selectionStart,end:input.selectionEnd});
+        if (meta.redraw || (!state.options.student && meta.kind === 'expression' && (shape(oldValue) !== shape(raw) || shape(raw) === 'shared'))) redraw(state, {path:pathKey(meta.path),start:input.selectionStart,end:input.selectionEnd});
         else refreshComputed(state);
       } catch (error) {
         state.project = oldProject; input.value = stringify(read(state, meta.path, meta.fallback)); refreshComputed(state);

@@ -19,6 +19,8 @@ w.ModelWizard={
 };
 w.eval(fs.readFileSync(path.join(src,'app.js'),'utf8'));
 d.dispatchEvent(new w.Event('DOMContentLoaded'));
+w.document.querySelector('[data-action="switch-editor"]').click();
+w.ModelLab.setProject(w.ModelTemplates.get('hiv_markov'));
 const $=s=>{const e=d.querySelector(s);assert(e,'Missing '+s);return e;};
 const click=s=>$(s).click();
 const change=(s,value)=>{const e=$(s);e.value=String(value);e.dispatchEvent(new w.Event('change',{bubbles:true}));};

@@ -7,6 +7,7 @@ const dom=new JSDOM('<!doctype html><body>'+fs.readFileSync(src+'/shell.html','u
 const w=dom.window,d=w.document;w.scrollTo=()=>{};w.confirm=()=>true;w.print=()=>{};w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};
 for(const name of ['engine','templates','charts','inputs','wizard','app'])w.eval(fs.readFileSync(src+'/'+name+'.js','utf8'));
 d.dispatchEvent(new w.Event('DOMContentLoaded'));
+w.document.querySelector('[data-action="switch-editor"]').click();
 const $=q=>{const el=d.querySelector(q);assert(el,'Missing '+q);return el;};
 const click=q=>$(q).click();
 const change=(el,value)=>{if(typeof el==='string')el=$(el);el.value=String(value);el.dispatchEvent(new w.Event('change',{bubbles:true}));};

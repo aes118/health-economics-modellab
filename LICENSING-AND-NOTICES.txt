@@ -1,5 +1,5 @@
 MODELLAB LICENSING AND THIRD-PARTY NOTICES
-Version 0.7 | 18 November 2026
+Version 0.8 | 7 December 2026
 
 Creator: Anderson E. Stanciole
 
@@ -21,10 +21,10 @@ ATTRIBUTION AND STUDENT-CREATED WORK
 Retain the copyright and MIT permission notice when distributing copies or substantial portions of the software. The suggested citation and acknowledgement below are requests for good academic practice, not additional conditions on the MIT licence or a requirement to cite every software output. CC BY attribution obligations apply when sharing covered original teaching content. Using ModelLab does not place your independently created models, data or results under either licence; rights in third-party inputs remain with their owners.
 
 Suggested citation:
-Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.7) [Computer software].
+Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.8) [Computer software].
 
 Suggested acknowledgement:
-This analysis was developed using Health Economics ModelLab (version 0.7), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.
+This analysis was developed using Health Economics ModelLab (version 0.8), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.
 
 USE AND RESPONSIBILITY
 1. ModelLab was developed for academic teaching and student projects in health economics, with continued use beyond the course encouraged.

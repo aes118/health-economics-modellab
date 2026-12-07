@@ -47,7 +47,13 @@ async function main() {
     assert.equal(d.querySelectorAll('script[src],link[rel="stylesheet"],iframe,img[src^="http"]').length,0);
     assert.ok(d.querySelector('meta[http-equiv="Content-Security-Policy"]').content.includes("connect-src 'none'"));
   });
-  check('app boots to valid HIV model',()=>{
+  check('app starts with an unrun two-strategy student model',()=>{
+    assert.equal(p().strategies.length,2);assert.deepEqual(Array.from(p().parameters),[]);
+    assert.ok(d.querySelector('#student-editor'));assert.equal(w.ModelLab.getResult(),null);
+  });
+  click('[data-action="switch-editor"]');
+  reset('hiv_markov');
+  check('opening the HIV example loads its validated results in the full editor',()=>{
     assert.equal(p().id,'hiv_markov');assert.equal(w.ModelLab.getResult().valid,true);
     assert.ok(Math.abs(w.ModelLab.getResult().results[0].cost-44613.850822135435)<1e-7);
     assert.equal(d.querySelectorAll('#model-diagram svg').length,3);
@@ -153,8 +159,8 @@ async function main() {
   });
   click('[data-tab="guide"]');
   check('guide explains model semantics and MVP limitations',()=>{assert.match(d.querySelector('#app').textContent,/half|Half/);assert.match(d.querySelector('#app').textContent,/herd/);assert.match(d.querySelector('#app').textContent,/JSON/);});
-  check('assembled v0.7 input tables preserve formulas and evaluate shared edits without replacing Run',()=>{
-    assert.equal(w.ModelLabLegal.version,'0.7');
+  check('assembled full-editor input tables preserve formulas and evaluate shared edits without replacing Run',()=>{
+    assert.equal(w.ModelLabLegal.version,JSON.parse(fs.readFileSync(path.join(__dirname,'../deliverables/build_manifest.json'),'utf8')).version);
     assert.equal(typeof w.ModelInputs.render,'function');
     reset('migraine_tree');w.ModelLab.showInputTables();
     const index=p().parameters.findIndex(q=>q.name==='cost_sumatriptan');
@@ -173,7 +179,7 @@ async function main() {
   dom.window.close();
 
   const local=await boot('file:///offline/Health_Economics_ModelLab.html');
-  check('local file boot succeeds without localStorage or network access',()=>{assert.equal(local.w.ModelLab.getResult().valid,true);assert.match(local.d.querySelector('#app').textContent,/Browser save unavailable/);assert.deepEqual(local.errors,[]);assert.deepEqual(local.networkAttempts,[]);});
+  check('local file boot succeeds without localStorage or network access',()=>{assert.equal(local.w.ModelLab.getResult(),null);assert.ok(local.d.querySelector('#student-editor'));assert.deepEqual(local.errors,[]);assert.deepEqual(local.networkAttempts,[]);});
   const inputWorkbook=await local.w.ModelExports.parametersWorkbook(local.w.ModelLab.getProject());
   check('single HTML creates an Excel input workbook with network access disabled',()=>{assert.ok(inputWorkbook.byteLength>1000);assert.deepEqual([...inputWorkbook.slice(0,2)],[80,75]);assert.deepEqual(local.networkAttempts,[]);assert.deepEqual(local.errors,[]);});
   local.dom.window.close();

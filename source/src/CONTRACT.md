@@ -40,10 +40,12 @@ Version 0.6 displays Decision tree, Markov model and Decision tree + Markov as
 three equal primary choices. Ordinary trees have no Markov insertion/conversion
 control; older combined imports retain their node types and editing capability.
 
-Input tables are a view of the same model paths: they do not flatten the tree,
-duplicate parameter values or change reward accounting. A numeric control for a
-named parameter updates that definition wherever referenced; changing a cell's
-expression changes only that model input. Tables preserve IDs and unknown fields.
+Input tables edit the existing model paths and preserve strategy and state IDs.
+In the student editor, changing a transition edits that cell's expression in
+the selected strategy. A saved expression referencing a named parameter still
+uses that parameter until the student edits the cell. Editing the shared
+parameter definition in the full editor updates every reference. Strategy
+cost and utility edits target the selected strategy's effective inputs.
 The strategy filter is view state, not an analytical assumption or saved model
 mutation. Shared parameters/state rewards/settings remain global when one
 strategy is selected. Compact mode changes presentation only; formula details,
@@ -57,6 +59,10 @@ Parameters are numeric values; expressions reference them rather than duplicatin
 numbers. A parameter's uncertainty settings are explicit user assumptions.
 
 Markov transition probabilities are per chosen cycle, never silently converted.
+Student models may include an optional `settings.studentCycleUnit` of
+`years`, `months` or `weeks`. The calculation engine continues to read
+`cycleLength` in years. The editor uses 52 weeks or 12 months per model
+year. Changing the duration does not transform any transition probabilities.
 State and strategy cycle costs are annual rates, multiplied by cycleLength;
 cycleCost is paid only while alive. initialCost is one-off at time zero.
 State utility * alive occupancy * cycleLength yields QALYs; LY uses alive=1.

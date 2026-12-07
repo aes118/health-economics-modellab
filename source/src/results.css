@@ -1,4 +1,18 @@
 /* The results views share one calculation. Switching view never changes a model input. */
+.patient-counts h2,.patient-counts h3 { margin: 0; }
+.patient-counts-heading,.patient-page-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.patient-counts-heading { justify-content: space-between; }
+.patient-counts > .chart-note { margin: 6px 0 16px; }
+.patient-chart-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 14px 0 20px; }
+.patient-chart-grid .chart-card { min-width: 0; }
+.patient-chart-grid .chart-toolbar { align-items: start; }
+.patient-chart-grid h3,.patient-count-table caption { overflow-wrap: anywhere; }
+.patient-counts [data-patient-table] { margin: 14px 0 20px; }
+.patient-count-table caption { text-align: left; font-weight: 650; padding: 8px 0; }
+.patient-count-table td { font-variant-numeric: tabular-nums; }
+.patient-page-nav { margin-top: 7px; }
+.patient-page-nav button { font: inherit; color: #24515d; background: white; border: 1px solid #c4d4d7; border-radius: 5px; padding: 6px 12px; }
+@media(max-width:760px) { .patient-chart-grid { grid-template-columns: 1fr; } }
 .result-view-tabs {
   display: flex;
   flex-wrap: wrap;

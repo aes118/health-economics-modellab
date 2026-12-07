@@ -153,6 +153,8 @@ async function migraine() {
 async function cohort() {
   await chooseNew('markov');
   assert.equal((await model()).strategies.length,1);
+  // Use the historical known-answer cohort for the numeric check after exercising New.
+  await openFile(path.resolve(__dirname,'../../examples/blank_markov_single.json'));
   await edit(scope('settings','cycles'),3);
   await edit(scope('settings','discountCost'),0);
   await edit(scope('settings','discountEffect'),0);
@@ -326,6 +328,7 @@ async function navigation(){
 }
 async function releaseFeatures(){
   await chooseNew('tree');
+  await openFile(path.resolve(__dirname,'../../examples/blank_tree.json'));
   await click('[data-build-tab="inputs"]');
   const original=await model();
   const start=control(tableCell(['strategies',0,'tree','children',0,'cost']));
@@ -402,6 +405,7 @@ async function persistentRecovery(){
     page.on('request',req=>{if(/^https?:/.test(req.url()))networkRequests.push(req.url());});
     page.on('dialog',d=>d.accept());
     await page.goto(pathToFileURL(html).href);
+    await click('[data-action="switch-editor"]');
     await chooseNew('tree');
     await edit(scope('project','name'),'Recover after reload');
     const current=await model();
@@ -457,6 +461,8 @@ async function main() {
     page.on('request',req=>{if(/^https?:/.test(req.url()))networkRequests.push(req.url());});
     page.on('dialog',d=>d.accept());
     await page.goto(pathToFileURL(html).href);
+    await click('[data-action="switch-editor"]');
+    await example('hiv_markov');
     assert(await page.evaluate(()=>ModelLab.getResult().valid));
     assert.equal(await page.locator('script[src],link[rel="stylesheet"],iframe').count(),0);
     const sha=createHash('sha256').update(fs.readFileSync(html)).digest('hex');

@@ -16,14 +16,20 @@ async function main() {
     page.on('pageerror',err => errors.push(err.message));
     page.on('dialog',dialog => dialog.accept());
     await page.goto(pathToFileURL(file).href);
+    await page.locator('[data-action="switch-editor"]').click();
     const wizard = page.locator('#wizard-root');
     const action = (name) => wizard.locator('[data-wizard-action="'+name+'"]').first();
     const control = (kind,field,id) => wizard.locator('[data-wizard-kind="'+kind+'"][data-wizard-field="'+field+'"]'+(id?'[data-wizard-id="'+id+'"]':''));
     async function enter(input,value) { await input.fill(String(value)); await input.press('Tab'); }
     const draft = () => page.evaluate(() => ModelWizard.getDraft());
     async function newGuided(type) {
-      await page.locator('[data-action="new"]').first().click();
-      await page.locator('[data-guided-type="'+type+'"]').click();
+      // These legacy fixtures contain the shared parameter and nonzero values under test.
+      const fixture={tree:'blank_tree',markov:'blank_markov_single',hybrid:'blank_hybrid'}[type];
+      const chooser=page.waitForEvent('filechooser');
+      await page.locator('[data-action="import"]').first().click();
+      await (await chooser).setFiles(path.resolve(__dirname,'../../examples/'+fixture+'.json'));
+      await page.waitForFunction(()=>!ModelLab.getState().ioBusy);
+      await page.locator('[data-action="wizard"]').first().click();
     }
     async function paste(input,value) {
       await input.focus();

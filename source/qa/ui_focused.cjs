@@ -8,10 +8,12 @@ const dom=new JSDOM('<!doctype html><body>'+fs.readFileSync(src+'/shell.html','u
 const w=dom.window;w.scrollTo=()=>{};w.confirm=()=>true;w.print=()=>{};w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};
 for(const name of ['engine','templates','charts','app']) w.eval(fs.readFileSync(src+'/'+name+'.js','utf8'));
 w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
+w.document.querySelector('[data-action="switch-editor"]').click();
 const click=s=>{const el=w.document.querySelector(s);assert(el,'missing '+s);el.click();};
 const change=(s,value)=>{const el=w.document.querySelector(s);assert(el,'missing '+s);el.value=value;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
 const checked=[];
 (async()=>{
+ w.ModelLab.setProject(w.ModelTemplates.get('hiv_markov'));
  assert(w.ModelLab.getResult().valid);checked.push('Initial HIV example evaluates');
  click('[data-build-tab="states"]');click('[data-action="add-state"]');
  let p=w.ModelLab.getProject();assert.equal(p.states.length,5);const sid=p.states[4].id;

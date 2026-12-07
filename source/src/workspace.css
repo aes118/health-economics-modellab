@@ -36,6 +36,14 @@
 .run-settings > summary { font-size: 1rem; font-weight: 700; cursor: pointer; }
 .run-settings[open] > summary { margin-bottom: .85rem; }
 .policy-setting { max-width: 60rem; margin: .8rem 0 1.2rem; }
+.new-comparison { padding: 0 0 1.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+.new-comparison p { margin-top: 0; }
+.student-guide-controls { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin:0 0 1rem; }
+.student-guide-controls span { font-weight:600; margin-right:auto; }
+#student-editor[data-guide-step="strategies"] [data-st-step]:not([data-st-step="strategies"]),
+#student-editor[data-guide-step="cohort"] [data-st-step]:not([data-st-step="cohort"]),
+#student-editor[data-guide-step="transitions"] [data-st-step]:not([data-st-step="transitions"]),
+#student-editor[data-guide-step="evaluation"] [data-st-step]:not([data-st-step="evaluation"]) { display:none; }
 .policy-setting select { width: min(100%, 25rem); }
 #psa-progress progress { width: min(24rem, 85%); accent-color: var(--teal); margin-right: .5rem; }
 @media (max-width: 760px) {

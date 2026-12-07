@@ -7,6 +7,7 @@ const w=dom.window,d=w.document;w.scrollTo=()=>{};w.confirm=()=>true;w.print=()=
 w.URL.createObjectURL=blob=>{downloads.push(blob);return 'blob:ui-check';};w.URL.revokeObjectURL=()=>{};w.HTMLAnchorElement.prototype.click=()=>{};
 for(const name of ['engine','templates','charts','inputs','wizard','app'])w.eval(fs.readFileSync(src+'/'+name+'.js','utf8'));
 d.dispatchEvent(new w.Event('DOMContentLoaded'));
+w.document.querySelector('[data-action="switch-editor"]').click();
 const $=s=>{const x=d.querySelector(s);assert(x,'Missing '+s);return x;};
 const click=s=>$(s).click();
 const change=(s,v)=>{const x=$(s);x.value=String(v);x.dispatchEvent(new w.Event('change',{bubbles:true}));};

@@ -1,6 +1,6 @@
 MODELLAB SOURCE PACKAGE
 
-Release 0.7 | 18 November 2026 | Anderson E. Stanciole
+Release 0.8 | 7 December 2026 | Anderson E. Stanciole
 
 REPRODUCE THIS RELEASE
 
@@ -11,15 +11,21 @@ From this source directory, run:
 Use python3 if that is the name of your Python 3 interpreter. The standard
 library assembles the UTF-8 HTML with deterministic LF line endings. All
 runtime libraries, styles, scripts, icons, examples and licence notices are
-embedded in deliverables/Health_Economics_ModelLab.html. Its SHA-256 must match
-deliverables/build_manifest.json and the file supplied to students. The
-versioned download and the HTML at the package root contain identical bytes.
+embedded in deliverables/Health_Economics_ModelLab.html, beside its generated
+build_manifest.json. The repository root contains the published copy of that
+HTML and manifest. Use the root HTML for distribution and check its SHA-256
+against the manifest after rebuilding.
 
-The new src/results.css and src/workspace.css are part of the build.
-ModelLab_Quickstart.txt and the six-page PDF are at the package root. Release
-notes contain the exact tested hash, numerical answers and verification limits.
+The student comparison interface uses src/student.js and src/student.css. The
+same numerical engine powers the student view and full editor. The package root
+contains ModelLab_Quickstart.txt, the editable ModelLab_Student_Guide_v0_8.md
+and its printable counterpart ModelLab_Student_Guide_v0_8.pdf. The guide
+includes two transition matrices and an independently checkable patient count.
 
-RELEASE 0.7 TEST COMMANDS
+REGRESSION SUITES FROM 0.7
+
+Several test filenames retain "_07" to identify their original scenarios.
+The historical descriptions below record earlier releases and controls.
 
 Node.js is a development dependency. For the reference tests, set PYTHON to
 the path to your Python 3 executable if python3 is unavailable on your PATH.
@@ -64,6 +70,8 @@ Source files
   src/charts.js      SVG charts, diagrams and table data
   src/inputs.js      Structure-generated input tables shared by app and wizard
   src/inputs.css     Input-table layout, validation and responsive styles
+  src/student.js     Student comparison setup and treatment-specific inputs
+  src/student.css    Student comparison layout and inputs
   src/app.js         Model editor, analysis controls, saving and exports
   src/legal.js       Licensing scope, attribution and complete offline licence texts
   src/wizard.js      Six-stage isolated-draft tree and Markov guided builders

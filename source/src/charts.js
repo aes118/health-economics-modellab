@@ -82,7 +82,7 @@
     return card(title,html,id,options.note||'');
   }
   function card(title,svg,id,note='') {
-    return `<section class="chart-card"><div class="chart-toolbar"><h3>${esc(title)}</h3><button type="button" class="small-button" data-download-svg="${esc(id)}" title="Download this chart as an SVG image">SVG ↓</button></div>${svg}${note?`<p class="chart-note">${esc(note)}</p>`:''}</section>`;
+    return `<section class="chart-card"><div class="chart-toolbar"><h3>${esc(title)}</h3><button type="button" class="small-button" data-download-svg="${esc(id)}" aria-label="Download ${esc(title)} as SVG" title="Download this chart as an SVG image">SVG ↓</button></div>${svg}${note?`<p class="chart-note">${esc(note)}</p>`:''}</section>`;
   }
   function table(title,rows,columns,{limit=200,open=false,note=''}={}) {
     const shown=rows.slice(0,limit), body=shown.map(row=>'<tr>'+columns.map(c=>`<td>${esc(c.format?c.format(row[c.key],row):row[c.key])}</td>`).join('')+'</tr>').join('');
@@ -94,6 +94,32 @@
     if(result.errors && result.errors.length)out+=`<div class="analysis-errors" role="alert"><strong>Review these model inputs</strong><ul>${result.errors.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`;
     if(result.warnings && result.warnings.length)out+=`<details class="analysis-warnings"><summary>${result.warnings.length} model note${result.warnings.length===1?'':'s'}</summary><ul>${result.warnings.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></details>`;
     return out;
+  }
+  function exportedChart(svg) {
+    const copy = svg.cloneNode(true), ns = 'http://www.w3.org/2000/svg';
+    const width = Number(svg.getAttribute('width')), height = Number(svg.getAttribute('height'));
+    const title = svg.querySelector('title')?.textContent || 'Model chart';
+    const group = document.createElementNS(ns,'g');
+    group.setAttribute('transform','translate(0 42)');
+    Array.from(copy.children).forEach(child => {
+      if (child.localName !== 'title' && child.localName !== 'desc') group.appendChild(child);
+    });
+    const bg = document.createElementNS(ns,'rect');
+    bg.setAttribute('width',String(width)); bg.setAttribute('height',String(height+42)); bg.setAttribute('fill','#fff');
+    const heading = document.createElementNS(ns,'text');
+    heading.setAttribute('x','24'); heading.setAttribute('y','29'); heading.setAttribute('font-size','16');
+    heading.setAttribute('font-weight','600'); heading.setAttribute('fill',INK); heading.textContent = title;
+    copy.appendChild(bg); copy.appendChild(group); copy.appendChild(heading);
+    copy.setAttribute('height',String(height+42)); copy.setAttribute('viewBox',`0 0 ${width} ${height+42}`);
+    const stem = title.replace(/[^\p{L}\p{N}_-]+/gu,'_').replace(/^_+|_+$/g,'').slice(0,120) || 'model-chart';
+    return {filename:stem+'.svg', text:new XMLSerializer().serializeToString(copy)};
+  }
+  function downloadFile(blob, filename) {
+    const url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = filename;
+    document.body.appendChild(link);
+    try { link.click(); }
+    finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000); }
   }
   function connectDownloads(container) {
     container.querySelectorAll('.diagram-scroll').forEach(view=>{
@@ -117,15 +143,8 @@
     });
     container.querySelectorAll('[data-download-svg]').forEach(button=>{if(button.dataset.downloadBound)return;button.dataset.downloadBound='1';button.addEventListener('click',()=>{
       const svg=container.querySelector('#'+button.dataset.downloadSvg); if(!svg)return;
-      const copy=svg.cloneNode(true),ns='http://www.w3.org/2000/svg',width=Number(svg.getAttribute('width')),height=Number(svg.getAttribute('height'));
-      const group=document.createElementNS(ns,'g');group.setAttribute('transform','translate(0 42)');
-      Array.from(copy.children).forEach(child=>{if(child.tagName!=='title'&&child.tagName!=='desc')group.appendChild(child);});
-      const bg=document.createElementNS(ns,'rect');bg.setAttribute('width',String(width));bg.setAttribute('height',String(height+42));bg.setAttribute('fill','#fff');copy.appendChild(bg);copy.appendChild(group);
-      const heading=document.createElementNS(ns,'text');heading.setAttribute('x','24');heading.setAttribute('y','29');heading.setAttribute('font-size','16');heading.setAttribute('font-weight','600');heading.setAttribute('fill',INK);heading.textContent=svg.querySelector('title')?.textContent||'Model chart';copy.appendChild(heading);
-      copy.setAttribute('height',String(height+42));copy.setAttribute('viewBox',`0 0 ${width} ${height+42}`);
-      const blob=new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml;charset=utf-8'});
-      const url=URL.createObjectURL(blob), a=document.createElement('a');
-      a.href=url; a.download=(svg.querySelector('title')?.textContent||'model-chart').replace(/[^a-z0-9_-]+/gi,'_')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const chart = exportedChart(svg);
+      downloadFile(new Blob([chart.text],{type:'image/svg+xml;charset=utf-8'}),chart.filename);
     });});
   }
   function ceaPlot(project,result) {
@@ -144,18 +163,109 @@
     html+=legend(results.map((r,i)=>({name:r.name,color:COLORS[i%COLORS.length]})),f.height-28-extra)+'</svg>';
     return card('Cost-effectiveness comparison',html,id,'Each point is a strategy. Effectiveness increases to the right; cost increases upward. Values are per initial person. The dashed line connects the efficient frontier when more than one strategy is on it.');
   }
-  function stackedCohort(project,result) {
+  function cohortClock(settings) {
+    const length = Number(settings.cycleLength);
+    const integral = value => Math.abs(value-Math.round(value)) < 1e-8;
+    let unit = settings.studentCycleUnit;
+    if (!['years','months','weeks'].includes(unit)) {
+      unit = integral(length) ? 'years' : integral(length*12) ? 'months' : integral(length*52) ? 'weeks' : 'years';
+    }
+    return {unit, scale:{years:1,months:12,weeks:52}[unit]};
+  }
+  function stackedCohort(project,result,options={}) {
     const id='ml-chart-'+(++serial), states=project.states, trace=result.trace||[], cohort=finite(project.settings.cohort)?Math.max(0,Number(project.settings.cohort)):1;
     const extra=Math.max(0,Math.ceil(states.length/3)-1)*20;
-    const f=plotFrame(id,result.name+' — cohort membership',{xDomain:[0,Math.max(1,...trace.map(r=>Number(r.time)||0))],yDomain:[0,Math.max(1,cohort)],xLabel:'Elapsed years (cycle boundary)',yLabel:'Expected people in each state',height:390+extra,bottom:95+extra});
+    const clock=cohortClock(project.settings), horizon=trace.length ? Number(trace[trace.length-1].time)*clock.scale : 0;
+    const title=options.title||result.name+' - cohort membership';
+    const times=trace.map(row=>Number(row.time)*clock.scale);
+    const tickTimes=times.filter((time,i)=>i%Math.max(1,Math.ceil((times.length-1)/6))===0||i===times.length-1);
+    // Short traces show only measured cycle boundaries. Avoid implying a linear change during a single cycle.
+    const asBars=options.patientCounts && trace.length<=12;
+    const padding=asBars ? (horizon||1)/Math.max(1,trace.length-1)*.48 : 0;
+    const f=plotFrame(id,title,{xDomain:[-padding,(horizon||1)+padding],xTicks:tickTimes,xFormat:v=>num(v,4),yDomain:[0,Math.max(1,cohort)],xLabel:'Elapsed '+clock.unit+' (cycle boundary)',yLabel:'Expected people in each state',height:390+extra,bottom:95+extra});
     let html=f.html,base=trace.map(()=>0);
     states.forEach((state,i)=>{
+      const color=options.stateColors?.get(state.name)||COLORS[i%COLORS.length];
       const top=trace.map((r,j)=>base[j]+Number(r.states[state.id]||0)*cohort);
-      if(trace.length){let d='M'+f.X(trace[0].time)+','+f.Y(top[0]);trace.slice(1).forEach((r,j)=>d+='L'+f.X(r.time)+','+f.Y(top[j+1]));for(let j=trace.length-1;j>=0;j--)d+='L'+f.X(trace[j].time)+','+f.Y(base[j]);d+='Z';html+=`<path d="${d}" fill="${COLORS[i%COLORS.length]}" fill-opacity=".88" stroke="white" stroke-width=".5"/>`;}
+      if(asBars){
+        const width=Math.min(88,(f.box.right-f.box.left)/Math.max(1,trace.length)*.64);
+        trace.forEach((row,j)=>{
+          const count=Number(row.states[state.id]||0)*cohort;
+          if(count>0)html+=`<rect x="${f.X(times[j])-width/2}" y="${f.Y(top[j])}" width="${width}" height="${Math.max(0,f.Y(base[j])-f.Y(top[j]))}" fill="${color}"><title>${esc(state.name)}: ${esc(num(count,6))} at ${esc(num(times[j],4))} ${clock.unit}</title></rect>`;
+        });
+      }else if(trace.length){let d='M'+f.X(times[0])+','+f.Y(top[0]);trace.slice(1).forEach((r,j)=>d+='L'+f.X(times[j+1])+','+f.Y(top[j+1]));for(let j=trace.length-1;j>=0;j--)d+='L'+f.X(times[j])+','+f.Y(base[j]);d+='Z';html+=`<path d="${d}" fill="${color}" fill-opacity=".88" stroke="white" stroke-width=".5"/>`;}
       base=top;
     });
-    html+=legend(states.map((s,i)=>({name:s.name,color:COLORS[i%COLORS.length]})),f.height-28-extra)+'</svg>';
-    return card(result.name+' — cohort membership',html,id,`Includes everyone in the starting cohort of ${num(cohort,0)}, including absorbing death states. Fractional counts are expected in a cohort model.`);
+    html+=legend(states.map((s,i)=>({name:s.name,color:options.stateColors?.get(s.name)||COLORS[i%COLORS.length]})),f.height-28-extra)+'</svg>';
+    return card(title,html,id,options.patientCounts?'':`Includes everyone in the starting cohort of ${num(cohort,0)}, including absorbing death states. Fractional counts are expected in a cohort model.`);
+  }
+  function hasPatientCounts(project) {
+    return project.type==='markov' || !!project.strategies?.length && project.strategies.every(strategy=>strategy.tree?.type==='markov');
+  }
+  function patientSeries(project,results) {
+    if(!hasPatientCounts(project))return [];
+    if(project.type==='markov')return results.map(result=>({project,result,name:result.name}));
+    return results.flatMap(result=>(result.embeddedMarkov||[]).map(entry=>{
+      const saved=project.strategies.find(s=>s.id===result.id)?.tree?.markovModel;
+      const settings={...saved?.settings,...entry.model.settings,cohort:Number(project.settings.cohort)*entry.probability};
+      return {project:{...entry.model,settings},result:entry.result,name:result.name,entryTime:entry.startTime};
+    }));
+  }
+  function patientPanel(series) {
+    const stateColors=new Map();
+    for(const item of series)for(const state of item.project.states){
+      if(!stateColors.has(state.name))stateColors.set(state.name,COLORS[stateColors.size%COLORS.length]);
+    }
+    const charts=series.map(item=>stackedCohort(item.project,item.result,{patientCounts:true,stateColors,title:item.name+' — patient counts'})).join('');
+    const download=series.length>1 ? `<button class="btn" type="button" data-download-patient-charts>${series.length===2?'Download both charts':'Download all charts'} (ZIP)</button>` : '';
+    return `<div class="patient-counts"><div class="patient-counts-heading"><h2>Patients in each state</h2>${download}</div><p class="chart-note">Counts include everyone who entered each strategy. Fractional counts are expected averages.</p><p role="status" data-patient-download-status hidden></p><div class="patient-chart-grid">${charts}</div><h3>Expected patients by cycle</h3><div data-patient-tables></div></div>`;
+  }
+  const PATIENT_PAGE_SIZE=12;
+  function patientTable(item,offset,index) {
+    const {project,result,name}=item, clock=cohortClock(project.settings);
+    const trace=result.trace, page=trace.slice(offset,offset+PATIENT_PAGE_SIZE);
+    const rows=page.map(row=>{
+      const values=project.states.map(state=>`<td>${num(Number(row.states[state.id])*Number(project.settings.cohort),8)}</td>`).join('');
+      return `<tr><th scope="row">${num(row.cycle,0)}</th><td>${num(row.time*clock.scale,6)}</td>${values}</tr>`;
+    }).join('');
+    let paging='';
+    if(trace.length>PATIENT_PAGE_SIZE) {
+      paging=`<div class="patient-page-nav"><button type="button" data-patient-page="${index}" data-offset="${offset-PATIENT_PAGE_SIZE}" aria-label="Previous cycles for ${esc(name)}" ${offset===0?'disabled':''}>Previous</button><span>Cycles ${num(page[0].cycle,0)}–${num(page[page.length-1].cycle,0)} of ${num(trace[trace.length-1].cycle,0)}</span><button type="button" data-patient-page="${index}" data-offset="${offset+PATIENT_PAGE_SIZE}" aria-label="Next cycles for ${esc(name)}" ${offset+PATIENT_PAGE_SIZE>=trace.length?'disabled':''}>Next</button></div>`;
+    }
+    const timeLabel=clock.unit[0].toUpperCase()+clock.unit.slice(1);
+    const entry=item.entryTime>0 ? '<p class="chart-note">Time from branch entry at year '+num(item.entryTime,4)+'.</p>' : '';
+    return `${entry}<div class="table-scroll"><table class="data-table patient-count-table"><caption>${esc(name)}</caption><thead><tr><th scope="col">Cycle</th><th scope="col">${timeLabel}</th>${project.states.map(s=>'<th scope="col">'+esc(s.name)+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${paging}`;
+  }
+  function bindPatientPanel(container,series) {
+    const panel=container.querySelector('.patient-counts');
+    if(!panel)return;
+    const tables=panel.querySelector('[data-patient-tables]');
+    tables.innerHTML=series.map((item,i)=>'<section data-patient-table="'+i+'">'+patientTable(item,0,i)+'</section>').join('');
+    tables.addEventListener('click',event=>{
+      const button=event.target.closest('[data-patient-page]');
+      if(!button || button.disabled)return;
+      const index=Number(button.dataset.patientPage),section=button.closest('[data-patient-table]');
+      const offset=Number(button.dataset.offset);
+      section.innerHTML=patientTable(series[index],offset,index);
+      const buttons=Array.from(section.querySelectorAll('[data-patient-page]')).filter(control=>!control.disabled);
+      (buttons.find(control=>control.getAttribute('aria-label')===button.getAttribute('aria-label'))||buttons[0])?.focus();
+    });
+    const button=panel.querySelector('[data-download-patient-charts]');
+    button?.addEventListener('click',async()=>{
+      const status=panel.querySelector('[data-patient-download-status]');
+      button.disabled=true;status.hidden=true;
+      try {
+        const zip=new global.JSZip();
+        panel.querySelectorAll('.patient-chart-grid svg').forEach((svg,i)=>{
+          const chart=exportedChart(svg);
+          zip.file(String(i+1).padStart(2,'0')+'_'+chart.filename,chart.text);
+        });
+        const data=await zip.generateAsync({type:'uint8array'});
+        downloadFile(new Blob([data],{type:'application/zip'}),'cohort-charts.zip');
+      } catch(error) {
+        status.textContent='Chart download failed. '+error.message;status.hidden=false;
+      } finally {button.disabled=false;}
+    });
   }
   function barChart(project,result,key,title,yLabel) {
     const id='ml-chart-'+(++serial), list=result.results, yd=domain(list.map(r=>r[key]),true,.12),extra=Math.max(0,Math.ceil(list.length/3)-1)*20;
@@ -200,7 +310,7 @@
   function resultPanelTabs(panels, container) {
     const group = 'ml-result-' + (++serial);
     const button = (p,i) => `<button type="button" role="tab" id="${group}-tab-${i}" aria-controls="${group}-panel-${i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${esc(p.label)}</button>`;
-    const panel = (p,i) => `<section class="result-view" role="tabpanel" tabindex="0" aria-labelledby="${group}-tab-${i}" id="${group}-panel-${i}" ${i?'hidden':''}>${p.html}</section>`;
+    const panel = (p,i) => `<section class="result-view" role="tabpanel" tabindex="0" aria-labelledby="${group}-tab-${i}" id="${group}-panel-${i}" ${p.economic?'data-economic-panel':''} ${i?'hidden':''}>${p.html}</section>`;
     container.innerHTML = `<div class="result-view-tabs" role="tablist" aria-label="Result views">${panels.map(button).join('')}</div>` + panels.map(panel).join('');
     const tabs = Array.from(container.querySelectorAll('.result-view-tabs [role="tab"]'));
     const views = Array.from(container.querySelectorAll('.result-view'));
@@ -313,7 +423,7 @@
       });
     return html;
   }
-  function renderResults(project,result,container) {
+  function renderResults(project,result,container,options={}) {
     if(!container)return;
     if(!result){container.innerHTML='<div class="empty-state"><h3>Run your model</h3><p>Results will include cost-effectiveness comparisons, charts and detailed tables.</p></div>';return;}
     if(!result.valid){container.innerHTML=messages(result);return;}
@@ -321,6 +431,9 @@
     const results=result.results||[], unit=outcome(project),cur=currency(project);
     let html=messages(result);
     const panels=[],inspectors=[];
+    const patients=patientSeries(project,results);
+    const detailedViews=!options.student||!patients.length;
+    if(patients.length)panels.push({label:'Patient counts',html:patientPanel(patients)});
     const comparator=results.find(r=>r.id===result.comparatorId)||results[0],currentWTP=result.settings?.wtp??project.settings.wtp;
     const settings = result.settings || project.settings;
     const timeframe = project.type==='markov' ? num(settings.cycles*settings.cycleLength,4)+'-year horizon' : 'Rewards at their specified payoff years';
@@ -356,13 +469,13 @@
     ],{open:true,note:'Differences are strategy minus '+comparator.name+'. Positive incremental NMB favours the strategy. A positive ICER for a less effective, cheaper strategy measures savings per unit of outcome forgone. For dominance or equal outcomes, use the cost and outcome differences.'});
     if(result.frontier?.points?.length)html+=table('Efficient frontier',result.frontier.points,[{key:'name',label:'Strategy'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,4)},{key:'incrementalICER',label:`Sequential ICER (${cur}/${outcomeUnit(project)})`,format:v=>num(v,2)}],{open:results.length>2,note:'Strategies ordered by effectiveness after removing strong and extended dominance. Each sequential ICER compares with the previous strategy on this frontier; it can differ from the comparator-based ICER above.'});
     html+='<div class="chart-grid">'+ceaPlot(project,result)+nmbPlot(project,result)+'</div>';}
-    panels.push({label:results.length>1?'Economic comparison':'Expected outcomes',html});
+    panels.push({economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html});
     html='';
-    if(project.type==='markov') {
+    if(detailedViews && project.type==='markov') {
       html+=markovResultsHTML(project,results);
       inspectors.push({project,results});
       panels.push({label:'Cohort and cycles',html});
-    } else {
+    } else if(detailedViews) {
       results.forEach(r=>{
         if(r.paths?.length){
           const rows=r.paths.map((path,i)=>({...path,pathway:path.pathway||path.label||'Path '+(i+1),expectedCost:path.expectedCost??path.probability*path.cost,expectedEffect:path.expectedEffect??path.probability*path.effect}));
@@ -375,7 +488,7 @@
       html+='<div class="chart-grid">'+barChart(project,result,'cost','Expected cost',`Cost per person (${cur})`)+barChart(project,result,'effect','Expected effectiveness',`${unit} per person`)+'</div>';
       panels.push({label:'Pathway accounting',html});
     }
-    const embedded=results.flatMap(r=>(r.embeddedMarkov||[]).map(entry=>({strategy:r,...entry})));
+    const embedded=detailedViews ? results.flatMap(r=>(r.embeddedMarkov||[]).map(entry=>({strategy:r,...entry}))) : [];
     if(embedded.length){
       html='<h2 class="result-section-title">Markov branches: outcomes by cycle</h2><p class="chart-note">Expected entrants equal the original cohort size multiplied by branch reach. Costs and outcomes in each branch trace are conditional on entry.</p>';
       embedded.forEach(entry=>{
@@ -389,6 +502,7 @@
       panels.push({label:'Markov branches',html});
     }
     resultPanelTabs(panels,container);
+    bindPatientPanel(container,patients);
     container.querySelectorAll('.cycle-explorer').forEach((el,i)=>{const view=inspectors[i];bindCycleExplorer(el,view.project,view.results,view.entryTime);});
     connectDownloads(container);
   }
@@ -609,5 +723,5 @@
     });
     connectDownloads(container);
   }
-  global.ModelCharts={renderResults,renderSensitivity,renderDiagram,renderModelDiagram,tableRows,escape:esc};
+  global.ModelCharts={renderResults,renderSensitivity,renderDiagram,renderModelDiagram,hasPatientCounts,tableRows,escape:esc};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,3 @@
+# The downloadable app must match the checksum in the release manifest on every platform.
+Health_Economics_ModelLab.html text eol=lf
+build_manifest.json text eol=lf
