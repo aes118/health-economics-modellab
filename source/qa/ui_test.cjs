@@ -131,7 +131,14 @@ async function main() {
   check('cycle settings reach calculations and results',()=>{assert.equal(state().result.results[0].trace.at(-1).time,4);assert.ok(state().result.warnings.some(x=>x.includes('not automatically converted')));});
 
   click('[data-action="new"]');click('[data-new-type="tree"]');
-  check('new-model chooser creates an editable tree',()=>{assert.equal(p().type,'tree');assert.equal(state().result.valid,true);assert.ok(d.querySelector('#node-picker'));});
+  check('new-model chooser creates an editable, unrun tree',()=>{assert.equal(p().type,'tree');assert.equal(state().result,null);assert.ok(d.querySelector('#node-picker'));});
+  for(const strategy of p().strategies){
+    click('[data-strategy="'+strategy.id+'"]');
+    change('#node-picker',strategy.tree.children[0].id);
+    change('[data-scope="node"][data-field="prob"]','0.5');
+  }
+  click('[data-strategy="'+p().strategies[0].id+'"]');
+  change('#node-picker',p().strategies[0].tree.id);
   const n0=p().strategies[0].tree.children.length;
   click('[data-action="add-node"][data-type="chance"]');
   check('tree can add nested chance nodes and leaves',()=>{assert.equal(p().strategies[0].tree.children.length,n0+1);assert.equal(state().nodeId,p().strategies[0].tree.children.at(-1).id);assert.equal(w.ModelLab.evaluate().valid,true);});
@@ -180,6 +187,7 @@ async function main() {
 
   const local=await boot('file:///offline/Health_Economics_ModelLab.html');
   check('local file boot succeeds without localStorage or network access',()=>{assert.equal(local.w.ModelLab.getResult(),null);assert.ok(local.d.querySelector('#student-editor'));assert.deepEqual(local.errors,[]);assert.deepEqual(local.networkAttempts,[]);});
+  local.w.ModelLab.setProject(local.w.ModelTemplates.get('hiv_markov'));
   const inputWorkbook=await local.w.ModelExports.parametersWorkbook(local.w.ModelLab.getProject());
   check('single HTML creates an Excel input workbook with network access disabled',()=>{assert.ok(inputWorkbook.byteLength>1000);assert.deepEqual([...inputWorkbook.slice(0,2)],[80,75]);assert.deepEqual(local.networkAttempts,[]);assert.deepEqual(local.errors,[]);});
   local.dom.window.close();

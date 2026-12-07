@@ -6,6 +6,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
   const format = value => Number.isFinite(value) ? String(Number(value.toPrecision(10))) : '';
   const scales = {years:1, months:12, weeks:52};
+  const rowTolerance = 1e-10; // Match ModelEngine's probability-row checks.
   const uid = () => 'state_' + (global.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2)));
   const read = (obj, path) => path.reduce((value, key) => value?.[key], obj);
   function write(obj, path, value) {
@@ -85,6 +86,7 @@
     const states = () => model(current).states;
     const scope = () => environment(current);
     const open = new Set();
+    const fromByStrategy = new Map();
     const stateLabel = i => '<span data-st-name="' + i + '">' + esc(states()[i].name) + '</span>';
     const strategyLabel = i => '<span data-st-arm="' + i + '">' + esc(current.strategies[i].name) + '</span>';
     function addField(spec) {
@@ -125,13 +127,19 @@
       return field([],label,spec);
     }
     function diagram() {
-      return '<section class="st-block" data-st-step="strategies"><div class="st-title"><h2>Strategies to compare</h2><button type="button" data-st-add-arm class="btn small">Add strategy</button></div><div class="st-choice"><span class="st-root"><i class="st-decision-square" aria-hidden="true"></i> Treatment decision</span><div class="st-arms">' +
+      if (options.embedded) return '';
+      const single = current.strategies.length === 1;
+      const header = '<section class="st-block" data-st-step="strategies"><div class="st-title"><h2>' +
+        (single ? 'Strategy' : 'Strategies to compare') + '</h2><button type="button" data-st-add-arm class="btn small">Add strategy</button></div>';
+      const strategyName = i => field(['strategies',i,'name'],'Strategy '+(i+1)+' name',{validate:v => !v.trim() && 'Enter a strategy name.'});
+      if (single) return header + labelField('Strategy name',strategyName(0)) + '</section>';
+      return header + '<div class="st-choice"><span class="st-root"><i class="st-decision-square" aria-hidden="true"></i> Treatment decision</span><div class="st-arms">' +
         current.strategies.map((s,i) => '<label class="st-branch"><span><i aria-hidden="true">M</i> Strategy ' + (i+1) + '</span>' +
-          field(['strategies',i,'name'],'Strategy ' + (i+1) + ' name',{validate:v => !v.trim() && 'Enter a strategy name.'}) + '</label>').join('') + '</div></div></section>';
+          strategyName(i) + '</label>').join('') + '</div></div></section>';
     }
     function cohort() {
       const first = modelPath(current,0);
-      const count = numberField(['settings','cohort'],'Starting cohort size',Number.MIN_VALUE,Infinity,false);
+      const count = options.embedded ? '' : labelField('Starting cohort size',numberField(['settings','cohort'],'Starting cohort size',Number.MIN_VALUE,Infinity,false));
       const cycles = numberField(first.concat('settings','cycles'),'Number of cycles',1,2000,true,{set:(p,v) => sharedSetting('cycles',v,p)});
       const length = numberField([], 'Cycle length',Number.MIN_VALUE,Infinity,false,{
         get:() => format(Number(model(current).settings.cycleLength)*scales[unitFor(current)]),
@@ -139,7 +147,7 @@
       const unit = field([],'Cycle unit',{get:() => unitFor(current),options:[['years','Years'],['months','Months'],['weeks','Weeks']],
         set:(p,u) => {const amount=Number(model(current).settings.cycleLength)*scales[unitFor(current)];sharedSetting('studentCycleUnit',u,p);sharedSetting('cycleLength',amount/scales[u],p);}});
       return '<section class="st-block" data-st-step="cohort"><h2>Starting cohort and time</h2><div class="st-inline">' +
-        labelField('Starting cohort size',count) + labelField('Number of cycles',cycles) + labelField('Cycle length',length) + labelField('Unit',unit) +
+        count + labelField('Number of cycles',cycles) + labelField('Cycle length',length) + labelField('Unit',unit) +
         '</div><p class="st-horizon" data-st-horizon></p><div class="st-scroll"><table class="st-states"><caption>Starting population</caption><thead><tr><th>Health state</th><th>Starting proportion (0-1)</th><th></th></tr></thead><tbody>' +
         states().map((s,j) => '<tr><td>' + stateEdit('name',j) + '</td><td>' + stateEdit('initial',j) + '</td><td>' +
           (s.death ? '<span class="st-muted">Absorbing</span>' : states().filter(x=>!x.death).length>1 ? '<button type="button" class="st-remove" data-st-remove="'+j+'" aria-label="Remove health state '+(j+1)+'">Remove</button>' : '') +
@@ -153,10 +161,51 @@
     function tableHeads(titles) { return '<thead><tr>'+titles.map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead>'; }
     function matrix(i) {
       return '<div class="st-scroll"><table class="st-matrix" aria-label="Transition probabilities, strategy '+(i+1)+'">' +
-        tableHeads(['From  / To ',...states().map((s,k)=>stateLabel(k)),'Total']) +
+        tableHeads(['From ↓ / To →',...states().map((s,k)=>stateLabel(k)),'Total']) +
         '<tbody>'+states().map((from,j)=>'<tr><th scope="row">'+stateLabel(j)+'</th>'+
           states().map((to,k)=>'<td>'+transition(i,from,to,j,k)+'</td>').join('')+'<td><output data-st-total="'+i+'-'+j+'"></output></td></tr>').join('')+
         '</tbody></table></div>';
+    }
+
+    function stateFlow(i) {
+      const saved = fromByStrategy.get(current.strategies[i].id);
+      let from = states().find(st => st.id === saved);
+      if (!from) {
+        const env = environment(current, 'start');
+        from = states().find(st => {
+          try { return evaluate(st.initial, env) > 0; } catch { return false; }
+        }) || states()[0];
+      }
+      const choices = states().map((st,j) => '<option data-st-name="'+j+'" value="'+esc(st.id)+'"'+
+        (st.id === from.id ? ' selected' : '')+'>'+esc(st.name)+'</option>').join('');
+      return '<details class="st-flow" data-st-flow="'+i+'" data-st-section="flow-'+i+'"><summary>Follow a state</summary>'+
+        '<div class="st-flow-body"><label class="st-labeled">Starting state<select data-st-flow-from>'+choices+
+        '</select></label><div data-st-flow-result aria-live="polite"></div></div></details>';
+    }
+
+    function updateFlow(panel, traces) {
+      if (!panel.open) return;
+      const i = Number(panel.dataset.stFlow);
+      const fromId = panel.querySelector('[data-st-flow-from]').value;
+      const j = states().findIndex(st => st.id === fromId);
+      if (j === -1) return;
+      const row = traces?.get(i+'-'+j) || rowInfo(i,j,scope());
+      const unit = unitFor(current);
+      const length = model(current,i).settings.cycleLength * scales[unit];
+      let html;
+      if (row.message) {
+        html = '<p>'+esc(row.message)+'</p>';
+      } else {
+        const destinations = states().map((st,k) => {
+          if (!(row.values[k] > 0)) return '';
+          const stays = k === j ? (st.death ? ' (absorbing)' : ' (stay)') : '';
+          return '<li><span>'+esc(st.name)+stays+'</span><strong>'+format(100*row.values[k])+'%</strong></li>';
+        }).join('');
+        html = '<p>End of cycle 1 ('+format(length)+' '+(length===1 ? unit.slice(0,-1) : unit)+')</p>'+
+          '<ul class="st-destinations">'+destinations+'</ul>';
+      }
+      const result = panel.querySelector('[data-st-flow-result]');
+      if (result.innerHTML !== html) result.innerHTML = html;
     }
 
     function rewards(i) {
@@ -189,20 +238,22 @@
         '</tbody></table></div>'+eventTable+'</details>';
     }
     function financialSettings() {
+      const timingField = labelField('State reward timing',field([],'State reward timing',{get:()=>model(current).settings.timing,options:[['end','End of cycle'],['half','Half-cycle average'],['start','Start of cycle']],set:(p,v)=>sharedSetting('timing',v,p)}));
+      if (options.embedded) return '<details class="st-block st-eval" data-st-step="evaluation" data-st-section="evaluation"><summary>Reward timing</summary>'+timingField+'</details>';
       return '<details class="st-block st-eval" data-st-step="evaluation" data-st-section="evaluation"><summary>Evaluation settings</summary><div class="st-inline">'+
         labelField('Currency',field(['settings','currency'],'Currency',{validate:value=>!value.trim() && 'Enter a currency.'}))+
         labelField('Outcome',field(['settings','outcome'],'Outcome',{options:[['qalys','QALYs'],['lifeYears','Life-years']]}))+
         labelField('Willingness to pay',numberField(['settings','wtp'],'Willingness to pay',0,Infinity,false))+
         labelField('Annual cost discount (%)',numberField([],'Annual cost discount (%)',0,Infinity,false,{get:()=>format(current.settings.discountCost*100),set:(p,v)=>p.settings.discountCost=v/100}))+
         labelField('Annual outcome discount (%)',numberField([],'Annual outcome discount (%)',0,Infinity,false,{get:()=>format(current.settings.discountEffect*100),set:(p,v)=>p.settings.discountEffect=v/100}))+
-        labelField('State reward timing',field([],'State reward timing',{get:()=>model(current).settings.timing,options:[['end','End of cycle'],['half','Half-cycle average'],['start','Start of cycle']],set:(p,v)=>sharedSetting('timing',v,p)}))+
+        timingField+
         '</div></details>';
     }
     function render() {
       fields = [];
       host.innerHTML = '<div class="student-editor">'+diagram()+cohort()+'<section class="st-block st-transitions" data-st-step="transitions"><h2>Transition probabilities</h2>'+
         '<p class="st-hint">Each row covers one cycle and must total 1. Use <code>auto</code> for one remainder. Click a cell to edit its number or formula.</p>'+
-        current.strategies.map((s,i)=>'<section class="st-arm-table"><h3>'+strategyLabel(i)+'</h3>'+matrix(i)+rewards(i)+'</section>').join('')+
+        current.strategies.map((s,i)=>'<section class="st-arm-table">'+(options.embedded ? '' : '<h3>'+strategyLabel(i)+'</h3>')+matrix(i)+stateFlow(i)+rewards(i)+'</section>').join('')+
         '</section>'+financialSettings()+'<p class="st-message" data-st-message role="status" aria-live="polite"></p></div>';
       host.querySelectorAll('details[data-st-section]').forEach(el=>{el.open=open.has(el.dataset.stSection);});
       refresh();
@@ -227,21 +278,24 @@
         if (String(raw[k] ?? '').trim()==='') {pending=true;continue;}
         try {values[k]=evaluate(raw[k],env);}
         catch (err) {return {values,message:err.message};}
-        if (values[k]<-1e-9 || values[k]>1+1e-9) return {values,message:'Each probability must be between 0 and 1.'};
+        if (values[k]<-rowTolerance || values[k]>1+rowTolerance) return {values,message:'Each probability must be between 0 and 1.'};
         sum+=values[k];
       }
       if (autos.length>1) return {values,message:'Use auto in only one cell.'};
-      if (sum>1+1e-9) return {values,message:'The entries exceed 1.'};
+      if (sum>1+rowTolerance) return {values,message:'The entries exceed 1.'};
       if (pending) return {values,pending:true,message:'Enter each probability, including zero.'};
       if (autos.length) {
         values[autos[0]]=1-sum;
         sum=1;
       }
-      return {values,sum,message:Math.abs(sum-1)>1e-8 ? 'This row must total 1.' : ''};
+      if (states()[j].death && values.some((v,k)=>Math.abs(v-(k===j?1:0))>rowTolerance)) {
+        return {values,sum,message:'A death state must stay in the same state with probability 1.'};
+      }
+      return {values:values.map(v=>Math.max(0,Math.min(1,v))),sum,message:Math.abs(sum-1)>rowTolerance ? 'This row must total 1.' : ''};
     }
     function describeRow(info) {
       if (info.pending) return 'Enter values';
-      if (info.message) return Number.isFinite(info.sum) ? format(info.sum)+' � check row' : 'Check row';
+      if (info.message) return Number.isFinite(info.sum) ? format(info.sum)+' – check row' : 'Check row';
       return format(info.sum);
     }
     function refresh() {
@@ -256,6 +310,7 @@
         el.textContent=describeRow(info); el.title=info.message;
         el.classList.toggle('st-invalid',!!info.message && !info.pending);
       });
+      host.querySelectorAll('[data-st-flow][open]').forEach(panel=>updateFlow(panel,traces));
       for (const el of host.querySelectorAll('[data-st-field]')) {
         const spec=fields[Number(el.dataset.stField)], raw=String(spec.get() ?? '');
         let displayed=raw, error='';
@@ -347,6 +402,12 @@
       commit(next,'add-strategy',true);
     }
     host.onchange=event=>{
+      if (event.target.matches('[data-st-flow-from]')) {
+        const panel = event.target.closest('[data-st-flow]');
+        fromByStrategy.set(current.strategies[Number(panel.dataset.stFlow)].id, event.target.value);
+        updateFlow(panel);
+        return;
+      }
       const input=event.target.closest('[data-st-field]');
       if (!input || !host.contains(input)) return;
       const spec=fields[Number(input.dataset.stField)];
@@ -411,6 +472,7 @@
     listen('toggle',event=>{
       const key=event.target.dataset.stSection;if(!key)return;
       if(event.target.open)open.add(key);else open.delete(key);
+      if(event.target.hasAttribute('data-st-flow')) updateFlow(event.target);
     },true);
     render();
     return {getProject:()=>current};

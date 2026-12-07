@@ -26,6 +26,12 @@ const click=s=>$(s).click();
 const change=(s,value)=>{const e=$(s);e.value=String(value);e.dispatchEvent(new w.Event('change',{bubbles:true}));};
 const project=()=>w.ModelLab.getProject();
 const json=()=>JSON.stringify(project());
+function economicOutcomeHeader() {
+  const economic=[...d.querySelectorAll('#results-charts details.results-table')]
+    .find(table=>table.querySelector('summary').textContent.startsWith('Cost-effectiveness results'));
+  assert(economic,'Missing cost-effectiveness results table');
+  return economic.querySelectorAll('th')[2].textContent;
+}
 function test(name,fn){fn();passed.push(name);}
 
 test('New model chooser exposes recommended guided options and direct editors',()=>{
@@ -85,7 +91,7 @@ test('Migraine guided shortcut uses supplied custom outcome without QALY convers
   assert.equal($('[data-scope="node"][data-field="payoffMode"]').options.length,1);
   assert.equal($('[data-scope="node"][data-field="payoffMode"]').value,'direct');
   assert.equal($('[data-scope="node"][data-field="pathway"]').value,'A');
-  w.ModelLab.run();assert.match($('.content-header p').textContent,/Expected utility/);assert.doesNotMatch($('.content-header p').textContent,/QALY|life-years/i);
+  w.ModelLab.run();assert.equal(economicOutcomeHeader(),'Expected utility');
 });
 test('Full model diagram selector invokes complete comparison and selected view remains editable',()=>{
   w.ModelLab.showTab('build');let calls=0;const original=w.ModelCharts.renderModelDiagram;
@@ -97,7 +103,7 @@ test('Full model diagram selector invokes complete comparison and selected view 
 test('Custom outcome labels are escaped in editors and reports',()=>{
   const p=project();p.settings.outcomeLabel='<img src=x onerror="alert(1)">';p.settings.outcomeUnit='<svg onload="alert(1)">';
   w.ModelLab.setProject(p);w.ModelLab.run();assert.equal(d.querySelectorAll('#app img,#app svg[onload]').length,0);
-  assert($('.content-header p').textContent.includes(p.settings.outcomeLabel));
+  assert.equal(economicOutcomeHeader(),p.settings.outcomeLabel);
 });
 test('Switching to custom leaves duration-based terminal rewards explicit and invalid until reviewed',()=>{
   w.ModelLab.setProject(w.ModelTemplates.get('treatment_tree'));change('[data-scope="settings"][data-field="outcome"]','custom');
@@ -110,7 +116,7 @@ test('Switching to custom leaves duration-based terminal rewards explicit and in
 test('Markov settings retain QALY/LY options and direct editor remains available',()=>{
   click('[data-action="new"]');click('[data-new-type="markov"]');
   assert.equal(project().type,'markov');assert.equal($('[data-scope="settings"][data-field="outcome"]').options.length,2);
-  assert.equal(w.ModelLab.getState().tab,'build');assert.equal(w.ModelLab.getResult().valid,true);
+  assert.equal(w.ModelLab.getState().tab,'build');assert.equal(w.ModelLab.getResult(),null);
 });
 test('Guide explains nested migraine pathway and structure-table-analysis workflow',()=>{
   w.ModelLab.showTab('guide');assert.equal(d.querySelectorAll('.guided-stages li').length,3);
@@ -118,6 +124,7 @@ test('Guide explains nested migraine pathway and structure-table-analysis workfl
 });
 w.eval(fs.readFileSync(path.join(src,'wizard.js'),'utf8'));
 test('Actual Markov wizard integrates with app and returns edited model to direct editor',()=>{
+  w.ModelLab.showTab('build');
   const before=json();click('[data-action="wizard"]');assert(w.ModelWizard.isOpen());
   change('[data-wizard-kind="project"][data-wizard-field="name"]','Actual guided Markov model');
   assert.equal(json(),before);

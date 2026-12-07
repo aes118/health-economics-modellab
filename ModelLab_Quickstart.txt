@@ -1,45 +1,51 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.8 | Anderson E. Stanciole
+Quickstart | Version 0.9 | Anderson E. Stanciole
 
-1. OPEN THE APP
+OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.
-It includes its teaching examples and works offline.
+Select Start a model and choose a structure.
 
-2. START A COMPARISON
-Choose Start a model, then Compare two strategies. Name both treatments.
-Each treatment follows the same starting population under its own assumptions.
-Use Decision tree for short event pathways, Markov model for a cohort moving
-between states, or Decision tree + Markov for event pathways leading to cohort
-processes. Full editor gives access to additional settings.
+DECISION TREE — BRANCHES AND ENDPOINTS
+Open Build model > Branches and choose a strategy. Select a node in the
+Branch outline. Selected path shows every step from that strategy to the node.
 
-3. ENTER THE NUMBERS
-In Starting cohort and time, enter cohort size, number of cycles, cycle length
-and unit. For a 68-week exercise, enter 1 cycle, length 68, Weeks. Set the
-starting proportion in each health state. All starting proportions sum to 1.
-Enter each strategy's transition probabilities in its own table. Rows are
-starting states and columns are ending states. Each row sums to 1; use auto
-in one cell for the remainder. Death is absorbing. Type a number or simple
-arithmetic directly in a transition cell (for example, 0.10 * 0.70).
+At a chance node, enter probabilities for its immediate branches. They sum
+to 1. Add branch adds another child at this level. At an endpoint, choose
+Split by chance for a later event or Split by decision for a later choice.
+Enter a cost and health outcome at each endpoint as needed.
 
-4. CHECK AND SAVE
-Choose Run analysis. In Results > Patient counts, compare the labelled
-charts and cycle tables. Download both charts saves a ZIP with one SVG for
-each strategy. Use Results & cycle tables (Excel) for the numerical detail.
-For a cost-effectiveness exercise, first enter and check costs and utilities.
-The economic comparison uses your selected comparator.
+Run analysis > Pathways shows how each final path contributes to the result.
+For example, if 30% have persistent symptoms and 25% of that group need
+urgent care, 7.5% of the starting population needs urgent care.
 
-Save model JSON downloads the editable model. Open model restores that file
-on the same or another computer. Keep a separate copy before revising it.
-Earlier saved models can be reopened, including their formulas and parameters.
-For editable Excel exchanges use the input workbook. Excel results and
-PowerPoint outputs are for sharing calculated results.
+MARKOV MODEL — STATES OVER TIME
+Use Compare two strategies for a cohort comparison. Name the treatments and
+set the common starting population and duration. For 68 weeks, enter 1 cycle,
+a cycle length of 68 and the unit Weeks. Starting state proportions sum to 1.
 
-WORKED EXAMPLE
-ModelLab_Student_Guide_v0_8.md and ModelLab_Student_Guide_v0_8.pdf give
-the complete one-cycle lifestyle and semaglutide example. For 1,000 people
-starting with prediabetes, it gives 30.40 and 5.41 expected people with
-type 2 diabetes at week 68. Annual projections need annual inputs.
-The guide and app are available at:
+Enter each strategy's transition table. Every row sums to 1. Use auto in
+one cell per row for its remainder. Enter numbers or arithmetic directly.
+Open Follow a state to inspect where patients in one state can go next.
+Run analysis > Patient counts shows the cohort by state and time. Download
+both charts saves a ZIP with one SVG per strategy.
+
+DECISION TREE + MARKOV — EARLY EVENTS AND COHORT FOLLOW-UP
+Open Build model > Branches. At an M node, Split by chance adds an event
+before the cohort. To attach a cohort to a terminal endpoint, select that
+endpoint and choose Continue with a Markov cohort. Use Edit cohort on M.
+Enter the state, duration and transition inputs, then Apply branch & return.
+Check how many patients enter the cohort. A pathway reached with probability
+0.20 sends 200 of 1,000 starting patients into that cohort.
+
+SAVE AND SHARE
+Save model JSON downloads the editable model. Open model restores the file
+on the same or another computer. The Excel inputs workbook also supports
+reimport. Export the results workbook or PowerPoint for reporting.
+
+The editable and printable ModelLab_Student_Guide_v0_9 guides include worked
+examples and checks for all three structures. Earlier files can be reopened,
+including their formulas and parameters. Full editor offers further controls.
+
 https://github.com/aes118/health-economics-modellab
 
 Created by Anderson E. Stanciole. Original software is licensed under MIT.

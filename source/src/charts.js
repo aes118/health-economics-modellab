@@ -99,18 +99,32 @@
     const copy = svg.cloneNode(true), ns = 'http://www.w3.org/2000/svg';
     const width = Number(svg.getAttribute('width')), height = Number(svg.getAttribute('height'));
     const title = svg.querySelector('title')?.textContent || 'Model chart';
+    const lineLength=Math.max(20,Math.floor((width-48)/10));
+    const lines=[''];
+    for(const word of title.split(/\s+/)){
+      const i=lines.length-1, joined=lines[i]+' '+word;
+      if(lines[i] && joined.length>lineLength)lines.push(word);
+      else lines[i]=joined.trim();
+    }
+    const titleHeight=42+(lines.length-1)*21;
     const group = document.createElementNS(ns,'g');
-    group.setAttribute('transform','translate(0 42)');
+    group.setAttribute('transform','translate(0 '+titleHeight+')');
     Array.from(copy.children).forEach(child => {
       if (child.localName !== 'title' && child.localName !== 'desc') group.appendChild(child);
     });
     const bg = document.createElementNS(ns,'rect');
-    bg.setAttribute('width',String(width)); bg.setAttribute('height',String(height+42)); bg.setAttribute('fill','#fff');
+    bg.setAttribute('width',String(width)); bg.setAttribute('height',String(height+titleHeight)); bg.setAttribute('fill','#fff');
     const heading = document.createElementNS(ns,'text');
     heading.setAttribute('x','24'); heading.setAttribute('y','29'); heading.setAttribute('font-size','16');
-    heading.setAttribute('font-weight','600'); heading.setAttribute('fill',INK); heading.textContent = title;
+    heading.setAttribute('font-weight','600'); heading.setAttribute('fill',INK);
+    lines.forEach((line,i)=>{
+      const tspan=document.createElementNS(ns,'tspan');
+      tspan.setAttribute('x','24');tspan.setAttribute('y',String(29+i*21));tspan.textContent=line;
+      if(line.length>lineLength){tspan.setAttribute('textLength',String(width-48));tspan.setAttribute('lengthAdjust','spacingAndGlyphs');}
+      heading.appendChild(tspan);
+    });
     copy.appendChild(bg); copy.appendChild(group); copy.appendChild(heading);
-    copy.setAttribute('height',String(height+42)); copy.setAttribute('viewBox',`0 0 ${width} ${height+42}`);
+    copy.setAttribute('height',String(height+titleHeight)); copy.setAttribute('viewBox',`0 0 ${width} ${height+titleHeight}`);
     const stem = title.replace(/[^\p{L}\p{N}_-]+/gu,'_').replace(/^_+|_+$/g,'').slice(0,120) || 'model-chart';
     return {filename:stem+'.svg', text:new XMLSerializer().serializeToString(copy)};
   }
@@ -197,28 +211,42 @@
       base=top;
     });
     html+=legend(states.map((s,i)=>({name:s.name,color:options.stateColors?.get(s.name)||COLORS[i%COLORS.length]})),f.height-28-extra)+'</svg>';
-    return card(title,html,id,options.patientCounts?'':`Includes everyone in the starting cohort of ${num(cohort,0)}, including absorbing death states. Fractional counts are expected in a cohort model.`);
+    return card(title,html,id,options.patientCounts ? options.note||'' : `Includes everyone in the starting cohort of ${num(cohort,0)}, including absorbing death states. Fractional counts are expected in a cohort model.`);
   }
   function hasPatientCounts(project) {
-    return project.type==='markov' || !!project.strategies?.length && project.strategies.every(strategy=>strategy.tree?.type==='markov');
+    function hasCohort(node) {
+      return !!node && (node.type==='markov' || node.children?.some(hasCohort));
+    }
+    return project.type==='markov' || !!project.strategies?.some(strategy=>hasCohort(strategy.tree));
   }
   function patientSeries(project,results) {
-    if(!hasPatientCounts(project))return [];
     if(project.type==='markov')return results.map(result=>({project,result,name:result.name}));
-    return results.flatMap(result=>(result.embeddedMarkov||[]).map(entry=>{
-      const saved=project.strategies.find(s=>s.id===result.id)?.tree?.markovModel;
-      const settings={...saved?.settings,...entry.model.settings,cohort:Number(project.settings.cohort)*entry.probability};
-      return {project:{...entry.model,settings},result:entry.result,name:result.name,entryTime:entry.startTime};
-    }));
+    const strategies=new Map(project.strategies.map(strategy=>[strategy.id,strategy]));
+    return results.flatMap(result=>{
+      const root=strategies.get(result.id)?.tree;
+      return (result.embeddedMarkov||[]).map(entry=>{
+        const settings={...entry.model.settings,cohort:Number(project.settings.cohort)*entry.probability};
+        const nested=root?.id!==entry.nodeId;
+        const name=nested ? result.name+' / '+entry.path : result.name;
+        return {project:{...entry.model,settings},result:entry.result,name,entryTime:entry.startTime,
+          branch:nested || entry.startTime>0,reach:entry.probability,startingSize:Number(project.settings.cohort)};
+      });
+    });
   }
   function patientPanel(series) {
     const stateColors=new Map();
     for(const item of series)for(const state of item.project.states){
       if(!stateColors.has(state.name))stateColors.set(state.name,COLORS[stateColors.size%COLORS.length]);
     }
-    const charts=series.map(item=>stackedCohort(item.project,item.result,{patientCounts:true,stateColors,title:item.name+' — patient counts'})).join('');
+    const charts=series.map(item=>{
+      const note=item.branch ? 'Expected entrants: '+num(item.project.settings.cohort,8)+' of '+num(item.startingSize,8)+' ('+num(item.reach*100,8)+'%). Entry year: '+num(item.entryTime,6)+'.' : '';
+      return stackedCohort(item.project,item.result,{patientCounts:true,stateColors,title:item.name+' — patient counts',note});
+    }).join('');
     const download=series.length>1 ? `<button class="btn" type="button" data-download-patient-charts>${series.length===2?'Download both charts':'Download all charts'} (ZIP)</button>` : '';
-    return `<div class="patient-counts"><div class="patient-counts-heading"><h2>Patients in each state</h2>${download}</div><p class="chart-note">Counts include everyone who entered each strategy. Fractional counts are expected averages.</p><p role="status" data-patient-download-status hidden></p><div class="patient-chart-grid">${charts}</div><h3>Expected patients by cycle</h3><div data-patient-tables></div></div>`;
+    const note=series.some(item=>item.branch)
+      ? 'Each chart starts when patients enter the named cohort. The entry count is the starting population multiplied by the probability of reaching that branch.'
+      : 'Each strategy follows the same starting population. Fractional counts are expected averages.';
+    return `<div class="patient-counts"><div class="patient-counts-heading"><h2>Patients in each state</h2>${download}</div><p class="chart-note">${note}</p><p role="status" data-patient-download-status hidden></p><div class="patient-chart-grid">${charts}</div><h3>Expected patients by cycle</h3><div data-patient-tables></div></div>`;
   }
   const PATIENT_PAGE_SIZE=12;
   function patientTable(item,offset,index) {
@@ -233,8 +261,8 @@
       paging=`<div class="patient-page-nav"><button type="button" data-patient-page="${index}" data-offset="${offset-PATIENT_PAGE_SIZE}" aria-label="Previous cycles for ${esc(name)}" ${offset===0?'disabled':''}>Previous</button><span>Cycles ${num(page[0].cycle,0)}–${num(page[page.length-1].cycle,0)} of ${num(trace[trace.length-1].cycle,0)}</span><button type="button" data-patient-page="${index}" data-offset="${offset+PATIENT_PAGE_SIZE}" aria-label="Next cycles for ${esc(name)}" ${offset+PATIENT_PAGE_SIZE>=trace.length?'disabled':''}>Next</button></div>`;
     }
     const timeLabel=clock.unit[0].toUpperCase()+clock.unit.slice(1);
-    const entry=item.entryTime>0 ? '<p class="chart-note">Time from branch entry at year '+num(item.entryTime,4)+'.</p>' : '';
-    return `${entry}<div class="table-scroll"><table class="data-table patient-count-table"><caption>${esc(name)}</caption><thead><tr><th scope="col">Cycle</th><th scope="col">${timeLabel}</th>${project.states.map(s=>'<th scope="col">'+esc(s.name)+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${paging}`;
+    const timeHeading=item.branch ? timeLabel+' since entry' : timeLabel;
+    return `<div class="table-scroll"><table class="data-table patient-count-table"><caption>${esc(name)}</caption><thead><tr><th scope="col">Cycle</th><th scope="col">${timeHeading}</th>${project.states.map(s=>'<th scope="col">'+esc(s.name)+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${paging}`;
   }
   function bindPatientPanel(container,series) {
     const panel=container.querySelector('.patient-counts');
@@ -388,13 +416,13 @@
       if(r.nodeDetails && r.nodeDetails.length)output['Tree - '+label]=r.nodeDetails.map(row=>flattenRow(row));
       if(r.paths && r.paths.length){
         output['Terminal paths - '+label]=r.paths.map(row=>flattenRow(row));
-        output['Pathway contributions - '+label]=r.paths.map((row,i)=>({pathway:row.pathway||row.label||'Path '+(i+1),probability:row.probability,pathCost:row.cost,expectedCost:row.expectedCost??row.probability*row.cost,pathOutcome:row.effect,expectedOutcome:row.expectedEffect??row.probability*row.effect}));
-        output['Pathway contributions - '+label].push({pathway:'TOTAL',probability:r.paths.reduce((total,row)=>total+row.probability,0),pathCost:null,expectedCost:r.cost,pathOutcome:null,expectedOutcome:r.effect});
+        output['Pathway contributions - '+label]=r.paths.map((row,i)=>({pathway:row.pathway||row.label||'Path '+(i+1),path:row.path,nodeId:row.nodeId,probability:row.probability,expectedPeople:Number(project.settings.cohort)*row.probability,pathCost:row.cost,expectedCost:row.expectedCost??row.probability*row.cost,pathOutcome:row.effect,expectedOutcome:row.expectedEffect??row.probability*row.effect}));
+        output['Pathway contributions - '+label].push({pathway:'TOTAL',path:'',nodeId:'',probability:r.paths.reduce((total,row)=>total+row.probability,0),expectedPeople:Number(project.settings.cohort),pathCost:null,expectedCost:r.cost,pathOutcome:null,expectedOutcome:r.effect});
       }
       if(r.policy && r.policy.length)output['Decision policy - '+label]=r.policy.map(row=>flattenRow(row));
       (r.embeddedMarkov||[]).forEach(entry=>{
         const tag=label+' / '+entry.nodeName+' ['+entry.nodeId+']',model=entry.model,branch=entry.result;
-        const base={strategyId:r.id,strategy:r.name,nodeId:entry.nodeId,node:entry.nodeName,reachProbability:entry.probability,expectedEntrants:Number(project.settings.cohort)*entry.probability,entryYear:entry.startTime};
+        const base={strategyId:r.id,strategy:r.name,nodeId:entry.nodeId,node:entry.nodeName,path:entry.path,reachProbability:entry.probability,expectedEntrants:Number(project.settings.cohort)*entry.probability,entryYear:entry.startTime};
         output['Markov summary - '+tag]=[{...base,conditionalCostAtEntry:branch.cost,conditionalEffectAtEntry:branch.effect,discountedCostAtAnalysisStart:entry.discountedCost,discountedEffectAtAnalysisStart:entry.discountedEffect,expectedCostPerInitialPerson:entry.weightedCost,expectedEffectPerInitialPerson:entry.weightedEffect}];
         output['Markov cohort - '+tag]=(branch.trace||[]).map(row=>({...base,cycle:row.cycle,yearsSinceEntry:row.time,analysisYear:entry.startTime+row.time,conditionalAlive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['conditionalState.'+id,value],['expectedCount.'+id,value*entry.probability*Number(project.settings.cohort)]]))}));
         const dc=Math.pow(1+Number(project.settings.discountCost),-entry.startTime),de=Math.pow(1+Number(project.settings.discountEffect),-entry.startTime);
@@ -423,6 +451,37 @@
       });
     return html;
   }
+  function studentPathways(project,results) {
+    const cohort=Number(project.settings.cohort), costUnit=currency(project), effectUnit=outcome(project);
+    const strategies=new Map(project.strategies.map(strategy=>[strategy.id,strategy]));
+    const panels=results.map(result=>{
+      const records=new Map(result.nodeDetails.map(row=>[row.id,row]));
+      const factors=new Map();
+      function visit(node,chanceSteps) {
+        const record=records.get(node.id);
+        if(!record || record.reachProbability<=0)return;
+        if(!node.children?.length){factors.set(node.id,chanceSteps);return;}
+        node.children.forEach((child,i)=>visit(child,record.type==='chance' ? chanceSteps.concat(record.probabilities[i]) : chanceSteps));
+      }
+      visit(strategies.get(result.id).tree,[]);
+      const rows=result.paths.map(path=>{
+        const steps=factors.get(path.nodeId)||[];
+        const route=path.pathway ? path.pathway+' · '+path.path : path.path;
+        return `<tr data-path-node="${esc(path.nodeId)}"><th scope="row">${esc(route)}</th><td>${steps.length?steps.map(p=>num(p,8)).join(' × '):'—'}</td><td>${num(100*path.probability,8)}%</td><td>${num(cohort*path.probability,8)}</td></tr>`;
+      }).join('');
+      const choices=(result.policy||[]).filter(choice=>records.get(choice.nodeId)?.reachProbability>0);
+      const policy=choices.length ? '<p class="chart-note">Choices at the current willingness to pay: '+choices.map(choice=>esc(choice.nodeName)+' → <strong>'+esc(choice.selectedChildName)+'</strong>').join('; ')+'. Only paths reached under these choices are shown.</p>' : '';
+      const payoffs=table('Costs and outcomes by pathway',result.paths,[
+        {key:'path',label:'Pathway'},
+        {key:'cost',label:'Cost on this path ('+costUnit+')',format:v=>num(v,6)},
+        {key:'effect',label:effectUnit+' on this path',format:v=>num(v,6)},
+        {key:'expectedCost',label:'Weighted cost ('+costUnit+')',format:v=>num(v,6)},
+        {key:'expectedEffect',label:'Weighted '+effectUnit,format:v=>num(v,6)}
+      ],{limit:Infinity,note:'Each weighted value is the path payoff multiplied by the probability of taking that path. Adding the weighted values gives the strategy total per starting person.'});
+      return `<section class="pathway-strategy"><h3>${esc(result.name)}</h3>${policy}<div class="table-scroll"><table class="data-table pathway-table" data-strategy-paths="${esc(result.id)}"><caption class="sr-only">${esc(result.name)} — patients by pathway</caption><thead><tr><th scope="col">Pathway</th><th scope="col">Chance steps</th><th scope="col">Path probability</th><th scope="col">Expected people</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th scope="row">All reached paths</th><td></td><td>${num(result.paths.reduce((sum,path)=>sum+path.probability,0)*100,8)}%</td><td>${num(cohort,8)}</td></tr></tfoot></table></div>${payoffs}<p class="chart-note">Expected cost per person: ${esc(money(project,result.cost))}. Expected ${esc(effectUnit)} per person: ${num(result.effect,6)}.</p></section>`;
+    });
+    return '<div data-pathway-results><h2 class="result-section-title">Patients by pathway</h2><p class="chart-note">Each strategy starts with '+num(cohort,8)+' people. Multiply the probabilities at its chance events to get the probability of each complete path.</p>'+panels.join('')+'</div>';
+  }
   function renderResults(project,result,container,options={}) {
     if(!container)return;
     if(!result){container.innerHTML='<div class="empty-state"><h3>Run your model</h3><p>Results will include cost-effectiveness comparisons, charts and detailed tables.</p></div>';return;}
@@ -431,8 +490,10 @@
     const results=result.results||[], unit=outcome(project),cur=currency(project);
     let html=messages(result);
     const panels=[],inspectors=[];
-    const patients=patientSeries(project,results);
-    const detailedViews=!options.student||!patients.length;
+    const directCohorts=project.type==='markov' || project.strategies.every(strategy=>strategy.tree?.type==='markov');
+    const patients=options.student || directCohorts ? patientSeries(project,results) : [];
+    const detailedViews=!options.student;
+    if(options.student && !directCohorts)panels.push({label:'Pathways',html:studentPathways(project,results)});
     if(patients.length)panels.push({label:'Patient counts',html:patientPanel(patients)});
     const comparator=results.find(r=>r.id===result.comparatorId)||results[0],currentWTP=result.settings?.wtp??project.settings.wtp;
     const settings = result.settings || project.settings;
@@ -634,7 +695,7 @@
     const root=strategy.tree;if(!root)return '<div class="empty-state">Add a tree root to begin.</div>';
     const nodes=[],edges=[],seen=new Set(),env=diagramEnvironment(project),readOnly=!!options.readOnly;let leaf=0,maxDepth=0,truncated=false;
     function visit(node,depth,parent){
-      if(!node||seen.has(node)||depth>100||nodes.length>2500){truncated=true;return null;}seen.add(node);maxDepth=Math.max(maxDepth,depth);
+      if(!node||seen.has(node)){truncated=true;return null;}seen.add(node);maxDepth=Math.max(maxDepth,depth);
       const item={node,depth,x:35+depth*280,y:0};nodes.push(item);if(parent)edges.push({from:parent,to:item});
       const children=(node.children||[]).map(c=>visit(c,depth+1,item)).filter(Boolean);
       item.y=children.length?(children[0].y+children[children.length-1].y)/2:55+(leaf++)*105;return item;
@@ -672,7 +733,7 @@
     if(hasMarkov)symbols.push(['markov','Markov cohort',565]);
     symbols.forEach(([type,label,x])=>{html+=treeSymbol(type,x,height-18)+text(x+19,height-14,label,'font-size="11" fill="'+INK+'"');});
     html+='</g></svg>';
-    return `<div class="chart-toolbar"><span>${options.comparison||readOnly?'All strategies — complete decision tree':'Decision tree diagram'}</span><button type="button" data-download-svg="${id}">SVG ↓</button></div><div class="diagram-scroll" style="overflow:auto;max-height:640px"><div style="width:${width}px;min-width:${width}px">${html}</div></div><p class="chart-note">${options.comparison||readOnly?'The first square represents the choice between strategies. ':''}${readOnly?'Select an individual strategy in the direct editor to edit its nodes.':'Select a node to edit it.'} ${symbolDescription} Branch values are conditional probabilities; multiply them along a path for its overall probability. Scroll to inspect larger trees.${truncated?' This diagram is truncated for display; use the individual strategy views and numerical tables for the complete model.':''}</p>`;
+    return `<div class="chart-toolbar"><span>${options.comparison||readOnly?'All strategies — complete decision tree':'Decision tree diagram'}</span><button type="button" data-download-svg="${id}">SVG ↓</button></div><div class="diagram-scroll" style="overflow:auto;max-height:640px"><div style="width:${width}px;min-width:${width}px">${html}</div></div><p class="chart-note">${options.comparison||readOnly?'The first square represents the choice between strategies. ':''}${readOnly?'Select an individual strategy in the direct editor to edit its nodes.':'Select a node to edit it.'} ${symbolDescription} Branch values are conditional probabilities; multiply them along a path for its overall probability. Scroll to inspect larger trees.${truncated?' A missing or repeated node was skipped. Review its branch in the editor.':''}</p>`;
   }
   function strategyChoiceDiagram(project) {
     const id='ml-diagram-'+(++serial),width=715,rowHeight=62;
@@ -702,15 +763,15 @@
       (project.strategies||[]).forEach(strategy=>{const section=document.createElement('section');section.className='model-comparison-strategy';const title=document.createElement('h3');title.textContent=strategy.name;section.appendChild(title);const diagram=document.createElement('div');section.appendChild(diagram);container.appendChild(section);renderDiagram(project,strategy,diagram);});
       return;
     }
-    let count=0,comparisonTruncated=false;const sourceNodes=new Map();
-    function duplicate(node,prefix,strategyId,depth=0,seen=new Set()){
-      if(!node||seen.has(node)||depth>100||count++>2500){comparisonTruncated=true;return null;}seen.add(node);
+    let comparisonTruncated=false;const sourceNodes=new Map();
+    function duplicate(node,prefix,strategyId,seen=new Set()){
+      if(!node||seen.has(node)){comparisonTruncated=true;return null;}seen.add(node);
       const id=prefix+node.id;sourceNodes.set(id,{nodeId:node.id,strategyId});
-      return {...node,id,children:(node.children||[]).map(child=>duplicate(child,prefix,strategyId,depth+1,seen)).filter(Boolean)};
+      return {...node,id,children:(node.children||[]).map(child=>duplicate(child,prefix,strategyId,seen)).filter(Boolean)};
     }
     const roots=(project.strategies||[]).map((strategy,index)=>{const node=duplicate(strategy.tree,'__cmp_'+index+'__',strategy.id);if(node){node.comparisonEvent=node.type==='chance'||node.type==='decision'?node.name:'';node.name=strategy.name;node.cost='('+String(strategy.initialCost||0)+') + ('+String(node.cost||0)+')';node.prob='1';}return node;}).filter(Boolean);
     const comparison={name:project.name||'Model',tree:{id:'__comparison_display__',name:project.decisionLabel||'Choose strategy',type:'decision',cost:'0',effect:'0',prob:'1',children:roots}};
-    container.innerHTML=treeDiagram(project,comparison,null,{readOnly:!options.onSelectNode,comparison:true,title:(project.name||'Model')+' — complete decision tree'})+(comparisonTruncated?'<p class="chart-note">This comparison was truncated for display. Use each strategy’s editor and full exported tables for the complete model.</p>':'');
+    container.innerHTML=treeDiagram(project,comparison,null,{readOnly:!options.onSelectNode,comparison:true,title:(project.name||'Model')+' — complete decision tree'})+(comparisonTruncated?'<p class="chart-note">A missing or repeated node was skipped. Review its branch in the editor.</p>':'');
     if(options.onSelectNode)container.querySelectorAll('[data-node-id]').forEach(element=>{const source=sourceNodes.get(element.dataset.nodeId);if(!source)return;const select=()=>options.onSelectNode(source.nodeId,source.strategyId);element.addEventListener('click',select);element.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();select();}});});
     connectDownloads(container);
   }

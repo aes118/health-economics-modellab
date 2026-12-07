@@ -300,3 +300,23 @@ editing. ModelWizard clones a draft, validates each stage and runs full engine
 validation before applying it. Cancel leaves the committed project unchanged.
 See WIZARD_CONTRACT.md for integration details and public methods. JSON schema
 version remains 1; the new outcome and pathway fields are additive.
+
+
+## Student pathways and tree capacity (0.9)
+
+Version 0.9 retains schema version 1. The student Branches editor works on
+the selected strategy's existing tree. The outline, selected path and fold
+state identify nodes in the UI. Expanding or collapsing a branch does not
+alter chance probabilities, decision policy, rewards or the saved model.
+Conditional probabilities belong to children of a chance node. A terminal
+path's joint probability is the product of its chance probabilities under the
+evaluated strategy and decision policy. Cohort entrants are the original
+cohort size multiplied by the probability of reaching that Markov node.
+
+The engine has no per-node sibling limit and no fixed total-node limit for a
+strategy tree. It rejects a tree path deeper than 150 levels. The JSON import
+reader separately limits files to 30 MiB and 100,000 objects (arrays included)
+and checks JSON nesting. Browser memory and individual export formats impose
+further practical limits. `qa/branch_capacity.cjs` covers wide sibling groups,
+deep paths and incomplete chance branches. `qa/pathways_09.cjs` exercises
+ordinary trees, cohorts and hybrids through the student interface.

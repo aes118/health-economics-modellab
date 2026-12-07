@@ -22,44 +22,100 @@
     ['evaluation', 'Evaluation settings']
   ];
 
+  function studentTreeView() {
+    return !fullEditor && state.project.type === 'tree' && !!window.Pathways;
+  }
   function comparisonView() {
-    return !fullEditor && !state.branchContext && window.StudentEditor?.supports(state.project);
+    return !fullEditor && state.project.type === 'markov' && window.StudentEditor?.supports(state.project);
   }
   function editorSwitch() {
     if (state.branchContext) return '';
     return '<button class="btn small" data-action="switch-editor">' +
       (fullEditor ? 'Student view' : 'Full editor') + '</button>';
   }
-  function studentBuild() {
-    const guided = guidedStep !== null;
-    const toolbar = guided ? '<nav class="student-guide-controls" aria-label="Guided setup">'+
-      '<span aria-live="polite">Step '+(guidedStep+1)+' of '+studentSteps.length+' · '+studentSteps[guidedStep][1]+'</span>'+
+  function treeSections() {
+    const cohortInputs = window.StudentEditor?.supports(state.project);
+    return [['tree','Branches'], cohortInputs ? ['cohorts','Cohort inputs'] : ['inputs','Input tables']];
+  }
+  function guideControls(steps) {
+    if (guidedStep === null) return '';
+    return '<nav class="student-guide-controls" aria-label="Guided setup">'+
+      '<span aria-live="polite">Step '+(guidedStep+1)+' of '+steps.length+' · '+steps[guidedStep][1]+'</span>'+
       '<button class="btn small" data-action="previous-student-step" '+(guidedStep===0?'disabled':'')+'>Back</button>'+
-      (guidedStep<studentSteps.length-1?'<button class="btn small primary" data-action="next-student-step">Next</button>':'<button class="btn small primary" data-action="run">Run analysis</button>')+'</nav>' : '';
-    return '<div class="content-header"><h2>Build model</h2><div class="content-tools">'+
-      '<button class="btn small" data-action="student-guide">'+(guided?'Show all inputs':'Guided setup')+'</button>'+
-      editorSwitch()+'</div></div>'+notice()+toolbar+'<div id="student-editor"'+
-      (guided?' data-guide-step="'+studentSteps[guidedStep][0]+'"':'')+'></div>';
+      (guidedStep<steps.length-1?'<button class="btn small primary" data-action="next-student-step">Next</button>':'<button class="btn small primary" data-action="run">Run analysis</button>')+'</nav>';
+  }
+  function studentHeader(title) {
+    return '<div class="content-header"><h2>'+esc(title)+'</h2><div class="content-tools">'+
+      (state.branchContext ? '' : '<button class="btn small" data-action="student-guide">'+(guidedStep===null?'Guided setup':studentTreeView()?'Exit guided setup':'Show all inputs')+'</button>')+
+      editorSwitch()+'</div></div>'+notice();
+  }
+  function studentBuild() {
+    return studentHeader(state.branchContext?'Cohort inputs':'Build model')+guideControls(studentSteps)+'<div id="student-editor"'+
+      (guidedStep===null?'':' data-guide-step="'+studentSteps[guidedStep][0]+'"')+'></div>';
+  }
+  function treeSectionNavigation(sections) {
+    if (guidedStep !== null) return guideControls(sections);
+    return '<nav class="subnav" aria-label="Model builder sections">'+sections.map(([key,label])=>
+      '<button data-build-tab="'+key+'" class="'+(state.buildTab===key?'active':'')+'" aria-current="'+(state.buildTab===key?'page':'false')+'">'+label+'</button>').join('')+'</nav>';
+  }
+  function studentTreeBuild() {
+    const sections=treeSections();
+    if (!sections.some(([key])=>key===state.buildTab)) state.buildTab=state.buildTab==='inputs'?sections[1][0]:'tree';
+    const content=state.buildTab==='tree' ? '<div id="student-pathways"></div>' :
+      state.buildTab==='cohorts' ? '<div id="student-editor"></div>' : inputTablesContent();
+    return studentHeader(isHybrid()?'Decision tree + Markov':'Decision tree')+
+      '<div id="tree-section-navigation">'+treeSectionNavigation(sections)+'</div>'+content;
+  }
+  function commitStudentProject(next, selection={}) {
+    return commit(() => {
+      state.project=next;
+      state.strategyId=selection.strategyId || state.strategyId;
+      if (!next.strategies.some(s=>s.id===state.strategyId)) state.strategyId=next.strategies[0].id;
+      if (selection.nodeId) state.nodeId=selection.nodeId;
+      if (!next.strategies.some(s=>s.id===state.comparatorId)) state.comparatorId=next.strategies[0].id;
+      if (!next.strategies.some(s=>s.id===state.targetId) || state.targetId===state.comparatorId)
+        state.targetId=(next.strategies.find(s=>s.id!==state.comparatorId)||next.strategies[0]).id;
+    }, {render:false});
+  }
+  function mountPathways() {
+    const host=$('#student-pathways');
+    if (!host) return;
+    window.Pathways.mount(host,state.project,{
+      strategyId:state.strategyId, nodeId:state.nodeId, createCohort:blankBranch,
+      onSelect(strategyId,nodeId) { state.strategyId=strategyId; state.nodeId=nodeId; state.inputStrategyId=null; },
+      onChange(next,selection) {
+        if (!host.isConnected || state.busy || state.ioBusy) return false;
+        const previousInputs=treeSections()[1][0];
+        const saved=commitStudentProject(next,selection);
+        if (saved && previousInputs!==treeSections()[1][0]) {
+          $('#tree-section-navigation').innerHTML=treeSectionNavigation(treeSections());
+        }
+        return saved;
+      },
+      onEditCohort(strategyId,nodeId) {
+        state.strategyId=strategyId;
+        state.nodeId=nodeId;
+        openMarkovBranch(nodeId);
+      }
+    });
   }
   function mountStudentEditor() {
     const container = $('#student-editor');
     if (!container) return;
     window.StudentEditor.mount(container, state.project, {
+      embedded:!!state.branchContext,
       selectedStrategyId: state.strategyId,
       onSelectStrategy(id) { state.strategyId = id; },
       onChange(nextProject) {
         if (!container.isConnected || state.busy || state.ioBusy) return false;
-        return commit(() => {
-          state.project = nextProject;
-          if (!nextProject.strategies.some(s => s.id === state.strategyId)) state.strategyId = nextProject.strategies[0].id;
-          if (!nextProject.strategies.some(s => s.id === state.comparatorId)) state.comparatorId = nextProject.strategies[0].id;
-          if (!nextProject.strategies.some(s => s.id === state.targetId) || state.targetId === state.comparatorId)
-            state.targetId = (nextProject.strategies.find(s => s.id !== state.comparatorId) || nextProject.strategies[0]).id;
-        }, {render:false});
+        if (state.branchContext) {
+          for (const key of inheritedSettings) nextProject.settings[key]=state.project.settings[key];
+        }
+        return commitStudentProject(nextProject);
       },
       onRun() { return run(true); }
     });
-    if (guidedStep !== null) {
+    if (guidedStep !== null && !studentTreeView()) {
       const step = container.querySelector('[data-st-step="'+studentSteps[guidedStep][0]+'"]');
       if (step?.tagName === 'DETAILS') step.open = true;
     }
@@ -127,7 +183,8 @@
     if (p.schemaVersion != null && p.schemaVersion !== 1) throw new Error('This app supports model file schema version 1.');
     if (!Array.isArray(p.strategies) || !p.strategies.length) throw new Error('A model must contain at least one strategy.');
     let objectCount=0;
-    function inspect(o,depth=0) { if(depth>150)throw new Error('The model is too deeply nested to open safely.');if(o&&typeof o==='object'){if(++objectCount>100000)throw new Error('This file is too large for the classroom app.');for(const k of Object.keys(o)){if(['__proto__','prototype','constructor'].includes(k))throw new Error('The file contains an unsupported reserved field.');inspect(o[k],depth+1);}} }
+    // A tree level includes both a node and its children array in JSON.
+    function inspect(o,depth=0) { if(depth>340)throw new Error('The model file is too deeply nested to open.');if(o&&typeof o==='object'){if(++objectCount>100000)throw new Error('This model exceeds the file reader’s object limit.');for(const k of Object.keys(o)){if(['__proto__','prototype','constructor'].includes(k))throw new Error('The file contains an unsupported reserved field.');inspect(o[k],depth+1);}} }
     inspect(p);
     p=copy(p);const base=defaults(p.type);
     p.schemaVersion=1;p.name=String(p.name||'Untitled model');p.description=String(p.description||'');p.notes=String(p.notes||'');p.provenance=String(p.provenance||'');
@@ -225,6 +282,7 @@
     (p.type==='markov'?'<div class="settings-grid">'+field('Cycles',s.cycles,'type="number" min="1" step="1" data-scope="settings" data-field="cycles"')+field('Years per cycle',s.cycleLength,'type="number" min="0.001" step="any" data-scope="settings" data-field="cycleLength"')+'</div><p class="help horizon-help">Horizon: '+fmt(Number(s.cycles)*Number(s.cycleLength))+' years. Changing cycle length keeps the same transition values. Review every row for the new interval.</p>'+select('State reward timing',s.timing,[['end','End of cycle'],['half','Half-cycle average'],['start','Start of cycle']],'data-scope="settings" data-field="timing"'):'<p class="help">Tree durations and payoff years are specified at individual nodes.</p>')+
     '<div class="settings-grid">'+field('Cost discount (%)',Number(s.discountCost)*100,'type="number" min="0" step="any" data-scope="settings" data-field="discountCost" data-percent="true"')+field('Effect discount (%)',Number(s.discountEffect)*100,'type="number" min="0" step="any" data-scope="settings" data-field="discountEffect" data-percent="true"')+'</div>'+field('WTP per '+outcomeUnit(),s.wtp,'type="number" min="0" step="any" data-scope="settings" data-field="wtp"')+'<div class="settings-grid">'+field('Cohort size',s.cohort,'type="number" min="1" step="any" data-scope="settings" data-field="cohort"')+field('Currency label',s.currency,'maxlength="12" data-scope="settings" data-field="currency"')+'</div><p class="sidebar-note">Annual discount rates. Costs and effects are reported per initial person; counts use cohort size.</p></details></section></aside>';}
   function buildContent(){
+    if(studentTreeView()) return studentTreeBuild();
     if(comparisonView()) return studentBuild();
     const p=state.project,tabs=p.type==='markov'?[['diagram','Structure'],['inputs','Input tables'],['states','States'],['transitions','Transitions'],['rewards','Treatment costs'],['parameters','Parameters']]:[['tree','Structure'],['inputs','Input tables'],['parameters','Parameters']];
     if(!fullEditor)tabs.splice(tabs.findIndex(x=>x[0]==='parameters'),1);
@@ -350,13 +408,10 @@
   }
   function guideContent(){
     if(!fullEditor) return '<div class="content-header"><h2>Student guide</h2></div>'+
-      '<section class="card"><h3>Compare two treatments</h3><ol class="guided-stages">'+
-      '<li><strong>Start a model.</strong> Choose Compare two strategies. Name each treatment in Build model.</li>'+
-      '<li><strong>Define the cohort.</strong> Enter the starting population, its health states, the number of cycles and the duration of each cycle. For a 68-week observation, use one cycle of 68 weeks.</li>'+
-      '<li><strong>Enter probabilities.</strong> Each treatment has its own transition table. Rows show the starting state and columns show the ending state. Enter one number per cell, or an expression such as <code>0.10 * 0.70</code>. Use <code>auto</code> for one remainder per row. Probabilities must describe the period you entered.</li>'+
-      '<li><strong>Run analysis.</strong> Open Patient counts to compare the expected population in each state. Download the charts together or open the cycle tables for exact numbers.</li>'+
-      '<li><strong>Keep your work.</strong> Select Save model JSON. Use Open model to return to the same inputs. Export offers offline Excel and PowerPoint files.</li></ol></section>'+
-      '<section class="card"><h3>Other models</h3><p>Start a model also offers Decision tree, Markov model and Decision tree + Markov. Choose a tree for event pathways, a Markov model to follow health states, or a combined model when an event leads into a cohort. Full editor opens the detailed structure, parameters and sensitivity analyses for existing models.</p></section>';
+      '<section class="card"><h3>Decision tree</h3><p>Open <strong>Branches</strong> and choose a strategy. Follow its connected nodes from the first event to an outcome. Select a node to see its complete path, name it or add what happens next. A chance event divides patients by probability. A decision compares options. A terminal outcome ends the path.</p><p>For example, under a treatment, select “Response” and add a chance event for “Relapse” and “No relapse”. Probabilities there apply only to people who responded. Use <strong>Input tables</strong> to review all the numbers for a strategy, then run the model and inspect <strong>Pathways</strong> in Results.</p></section>'+
+      '<section class="card"><h3>Markov model</h3><p>Enter the starting population, health states and duration. Each strategy has its own transition table. Read across a row to see where people can go from one state in one cycle. Type numbers or arithmetic directly and use <code>auto</code> for one remainder per row. For a 68-week observation, use one cycle of 68 weeks.</p><p>Run the model and open <strong>Patient counts</strong> to compare the expected number in each state and download both charts.</p></section>'+
+      '<section class="card"><h3>Decision tree + Markov</h3><p>Build the initial events in <strong>Branches</strong>. A branch can end in a terminal outcome or continue into its own Markov cohort. Select a cohort node to edit its states and transitions, then choose <strong>Apply branch &amp; return</strong>. When both strategies lead directly into comparable cohorts, <strong>Cohort inputs</strong> lets you enter their common duration and compare their transition tables together.</p></section>'+
+      '<section class="card"><h3>Save and reopen</h3><p>Use <strong>Save model JSON</strong> to download an editable model and <strong>Open model</strong> to reopen it. Excel and PowerPoint exports work offline. The <strong>Full editor</strong> includes named parameters and sensitivity analysis.</p></section>';
     return `<div class="content-header"><div><h2>A practical modelling workbench</h2><p>Create, evaluate and document health-economic models. Everything runs within this HTML file, without licence fees or a server.</p></div></div>
     <section class="card guided-guide"><h3>Structure → Input tables → Run</h3><ol class="guided-stages"><li><strong>Build the structure.</strong> Choose one of the three model types under Start a model: Decision tree, Markov model, or Decision tree + Markov. Guided setup helps you name strategies, add branches or states, and check your draft. The direct editor is available too.</li><li><strong>Enter inputs together.</strong> Click Edit inputs in tables. Select a strategy to see its compact probability, cost and outcome tables. Expand details for expressions, advanced fields and shared settings. You can edit rows in any order.</li><li><strong>Evaluate.</strong> Check probability totals, click Run analysis, then review the graphs, tables and sensitivity analyses.</li></ol><p>Within Guided setup, Edit all model inputs in tables offers the same layout for your draft. Apply the draft when ready; Cancel keeps the committed model unchanged. Undo and Redo are available for edits made directly in the main workspace.</p><p><strong>Choosing a model:</strong> all three model types are available together in Start a model. Ordinary decision trees contain decision, chance and terminal nodes; choose Decision tree + Markov when you need cohort branches. Symbols use consistent colours, and compact input tables focus on the selected strategy. New models default to USD. Existing models and examples retain their stated currency; relabelling a currency does not convert any cost.</p></section>
     ${symbolLegend(false)}
@@ -444,8 +499,9 @@
     if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     window.scrollTo(0,0);
   }
-  function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div class="app-layout">'+(state.tab==='build'&&!comparisonView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!comparisonView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
+  function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div class="app-layout">'+(state.tab==='build'&&!comparisonView()&&!studentTreeView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!comparisonView()&&!studentTreeView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
     mountInputTables();
+    mountPathways();
     mountStudentEditor();
     try{if($('#model-diagram')&&window.ModelCharts){if((state.project.type==='markov'||state.treeDiagramMode==='all')&&window.ModelCharts.renderModelDiagram)window.ModelCharts.renderModelDiagram(state.project,$('#model-diagram'),{onSelectNode:(id,strategyId)=>{if(strategyId)state.strategyId=strategyId;state.nodeId=typeof id==='object'?id.id:id;render();}});else window.ModelCharts.renderDiagram(state.project,strategy(),$('#model-diagram'),{selectedNodeId:state.nodeId,onSelectNode:id=>{state.nodeId=typeof id==='object'?id.id:id;render();}});}if($('#results-charts')&&state.result?.valid&&!state.stale)window.ModelCharts.renderResults(state.project,state.result,$('#results-charts'),{student:!fullEditor});if($('#sensitivity-charts')&&(state.owsa||state.psa))window.ModelCharts.renderSensitivity(state.project,state.owsa,state.psa,$('#sensitivity-charts'),{comparatorId:state.comparatorId,targetId:state.targetId,wtp:state.project.settings.wtp});}catch(e){console.error(e);const box=$('#results-charts')||$('#model-diagram')||$('#sensitivity-charts');if(box)box.innerHTML='<div class="notice error">Could not draw this view: '+esc(e.message)+'</div>';}
     placeEconomicControl();
@@ -550,12 +606,28 @@
   function blankBranch(){const p=startingProject('markov');if(p.parameters.length){const env=Object.fromEntries(p.parameters.map(q=>[q.name,Number(q.value)]));for(const s of p.strategies)for(const row of Object.values(s.transitions))for(const key of Object.keys(row))if(String(row[key]).toLowerCase()!=='auto')row[key]=String(window.ModelEngine.evaluateExpression(row[key],env));p.parameters=[];}return p;}
   function hasMarkov(p=state.project){return p.type==='tree'&&p.strategies.some(s=>allNodes(s.tree).some(e=>e.node.type==='markov'));}
   function markovBranchCard(n){const m=n.markovModel;return '<div class="markov-branch-card"><span class="pill teal">Markov cohort</span><h4>'+esc(m?.name||n.name)+'</h4><p>'+esc(m?.states?.length||0)+' states · '+esc(m?.settings?.cycles||0)+' cycles × '+esc(m?.settings?.cycleLength||0)+' years</p><div class="content-tools"><button class="btn small primary" data-action="wizard-markov">Guided branch setup</button><button class="btn small" data-action="edit-markov">Edit branch directly</button></div><p class="help">The cohort supplies future costs and outcomes. Entry rewards above are additional one-off amounts. Model parameters and discount rates are shared with the tree.</p></div>';}
-  function branchBanner(){const ctx=state.branchContext;if(!ctx)return state.ioBusy?'<div class="operation-banner" role="status">'+esc(state.ioMessage)+'</div>':'';return '<section class="branch-banner" aria-label="Markov branch draft"><div><div class="branch-breadcrumb">'+esc(ctx.breadcrumb)+'</div><strong>Editing a separate Markov branch draft</strong><p>Apply to return to the decision tree. Parameters are shared across all branches; evaluation settings are inherited.</p></div><div class="content-tools"><button class="btn" data-action="cancel-branch">Cancel branch changes</button><button class="btn primary" data-action="apply-branch">Apply branch &amp; return</button></div></section>';}
+  function branchBanner(){const ctx=state.branchContext;if(!ctx)return state.ioBusy?'<div class="operation-banner" role="status">'+esc(state.ioMessage)+'</div>':'';return '<section class="branch-banner" aria-label="Markov branch draft"><div><div class="branch-breadcrumb">'+esc(ctx.breadcrumb)+'</div><strong>Markov cohort inputs</strong><p>Apply your changes to return to this branch.</p></div><div class="content-tools"><button class="btn" data-action="cancel-branch">Cancel branch changes</button><button class="btn primary" data-action="apply-branch">Apply branch &amp; return</button></div></section>';}
   function openMarkovBranch(nodeId,guided=false){
     if(state.busy||state.ioBusy||state.branchContext||state.project.type!=='tree')return false;
     const owner=strategy(),node=owner&&allNodes(owner.tree).find(e=>e.node.id===nodeId)?.node;
     if(!node||node.type!=='markov')return false;
-    try{const draft=window.ModelEngine.effectiveMarkovProject(state.project,node);const snapshot={...state};state.branchContext={snapshot,ownerId:owner.id,nodeId,breadcrumb:'Decision tree › '+owner.name+' › '+node.name};installProject(draft,{save:false});state.branchContext.initial=JSON.stringify(state.project);state.autosave='Branch draft · apply to save in the tree';render();if(guided)launchWizard(state.project);return true;}catch(e){if(state.branchContext){Object.assign(state,state.branchContext.snapshot);state.branchContext=null;render();}notify('Could not open this Markov branch: '+e.message);return false;}
+    try {
+      const draft=window.ModelEngine.effectiveMarkovProject(state.project,node);
+      const nodes=allNodes(owner.tree);
+      const path=[];
+      for (let entry=nodes.find(item=>item.node===node); entry; entry=nodes.find(item=>item.node===entry.parent)) path.unshift(entry.node.name);
+      state.branchContext={snapshot:{...state},ownerId:owner.id,nodeId,parentStep:guidedStep,breadcrumb:[owner.name,...path].join(' › ')};
+      installProject(draft,{save:false,analyze:false});
+      state.branchContext.initial=JSON.stringify(state.project);
+      state.autosave='Branch draft · apply to save in the tree';
+      render();
+      if(guided)launchWizard(state.project);
+      return true;
+    } catch(e) {
+      if(state.branchContext){guidedStep=state.branchContext.parentStep;Object.assign(state,state.branchContext.snapshot);state.branchContext=null;render();}
+      notify('Could not open this Markov branch: '+e.message);
+      return false;
+    }
   }
   function applyBranch(){
     const ctx=state.branchContext;if(!ctx||state.busy||state.ioBusy)return false;
@@ -563,10 +635,21 @@
     const checked=window.ModelEngine.run(branch);if(!checked.valid){state.errors=checked.errors;render();notify('Resolve the branch inputs before applying it.');return false;}
     const parent=copy(ctx.snapshot.project);parent.parameters=copy(branch.parameters);for(const key of inheritedSettings)branch.settings[key]=parent.settings[key];branch.parameters=[];
     const node=allNodes(parent.strategies.find(s=>s.id===ctx.ownerId).tree).find(e=>e.node.id===ctx.nodeId).node;node.markovModel=branch;
-    const validated=window.ModelEngine.run(parent,{comparatorId:ctx.snapshot.comparatorId});if(!validated.valid){state.errors=validated.errors;render();notify('A shared input affects the decision tree. Resolve the issues before applying this branch.');return false;}
-    Object.assign(state,ctx.snapshot);state.branchContext=null;commit(()=>{state.project=parent;state.strategyId=ctx.ownerId;state.nodeId=ctx.nodeId;state.tab='build';state.buildTab='tree';state.treeDiagramMode='all';});run(false);notify('Markov branch applied. The decision tree has been evaluated.');return true;
+    const validated=window.ModelEngine.run(parent,{comparatorId:ctx.snapshot.comparatorId});
+    // Editing one complete cohort is possible while another branch is still unfinished.
+    // A change to shared parameters must still validate everywhere before being applied.
+    const wasValid=ctx.snapshot.result?.valid && !ctx.snapshot.stale;
+    const sharedChanged=JSON.stringify(parent.parameters)!==JSON.stringify(ctx.snapshot.project.parameters);
+    if(!validated.valid && (wasValid || sharedChanged)){
+      state.errors=validated.errors;render();notify('Resolve the combined model errors before applying the branch.');return false;
+    }
+    Object.assign(state,ctx.snapshot);state.branchContext=null;guidedStep=ctx.parentStep;
+    commit(()=>{state.project=parent;state.strategyId=ctx.ownerId;state.nodeId=ctx.nodeId;state.tab='build';state.buildTab='tree';state.treeDiagramMode='all';});
+    if(validated.valid){run(false);notify('Cohort applied. The decision tree has been evaluated.');}
+    else notify('Cohort applied. Complete the remaining branches before running the model.');
+    return true;
   }
-  function cancelBranch(){const ctx=state.branchContext;if(!ctx||state.busy||state.ioBusy)return false;if(JSON.stringify(state.project)!==ctx.initial&&!confirm('Discard this branch draft and return to the unchanged decision tree?'))return false;Object.assign(state,ctx.snapshot);state.branchContext=null;render();notify('Returned to the decision tree. Branch changes were discarded.');return true;}
+  function cancelBranch(){const ctx=state.branchContext;if(!ctx||state.busy||state.ioBusy)return false;if(JSON.stringify(state.project)!==ctx.initial&&!confirm('Discard this branch draft and return to the unchanged decision tree?'))return false;Object.assign(state,ctx.snapshot);state.branchContext=null;guidedStep=ctx.parentStep;render();notify('Returned to the decision tree. Branch changes were discarded.');return true;}
   function chooseExport(){const ready=state.result?.valid&&!state.stale&&!state.busy,available=!!window.ModelExports;let inputsValid=false;try{inputsValid=window.ModelEngine.run(state.project).valid;}catch(_){}modal('Export your work','<p class="muted">Files are created in your browser and work offline. Excel inputs can be opened again with <strong>Open model</strong>.</p>'+(state.branchContext?'<div class="notice">This exports the current branch draft. Apply and return to export the full decision tree.</div>':'')+'<div class="export-options">'+[
       ['inputs','Editable inputs · Excel','Settings, shared parameters, states, transitions and tree payoffs, plus the complete model for reimport.',available&&inputsValid],
       ['results','Results & cycle tables · Excel','CEA summary, individual pathways, cohort traces, outcomes for every cycle and any completed sensitivity analyses.',available&&ready],
@@ -582,7 +665,7 @@
   function readFile(file,asBuffer){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('The selected file could not be read.'));asBuffer?reader.readAsArrayBuffer(file):reader.readAsText(file);});}
   async function importFile(file){
     if(state.busy||state.ioBusy||state.branchContext)return;
-    const xlsx=/\.xlsx$/i.test(file.name);if(file.size>(xlsx?30:5)*1024*1024){notify('Choose an '+(xlsx?'Excel file smaller than 30 MB.':'input JSON file smaller than 5 MB.'));return;}
+    const xlsx=/\.xlsx$/i.test(file.name);if(file.size>30*1024*1024){notify('Choose a model file of 30 MB or less.');return;}
     state.ioBusy=true;state.ioMessage='Reading model file…';render();
     try{const contents=await readFile(file,xlsx);if(xlsx){if(!window.ModelExports)throw new Error('Excel import is unavailable in this build.');const imported=await window.ModelExports.importParametersWorkbook(contents);state.ioBusy=false;state.ioMessage='';render();return reviewWorkbook(imported);}const raw=JSON.parse(String(contents));
       if (raw?.type==='tree' && Array.isArray(raw.strategies) && raw.strategies.some(s=>!s?.tree))
@@ -648,7 +731,7 @@
     if(scope==='settings'&&key==='outcome'&&state.project.type==='tree')notify('Outcome units changed. Review direct payoffs; values are not automatically converted. Custom outcomes require direct entries.');
   });
   document.addEventListener('click',async event=>{if(wizardOpen()||event.target.closest?.('#wizard-root')||event.target.closest?.('#model-input-tables'))return;const button=event.target.closest('button,[data-close-modal]');if(!button)return;if(button.hasAttribute('data-close-modal')){closeModal();return;}if(!state.project)return;
-    if(button.dataset.tab){state.tab=button.dataset.tab;render();focusPage();return;}if(button.dataset.buildTab){if(button.dataset.buildTab==='parameters')fullEditor=true;state.tab='build';state.buildTab=button.dataset.buildTab;render();focusPage();return;}if(button.dataset.strategy){state.strategyId=button.dataset.strategy;state.inputStrategyId=null;state.nodeId=strategy().tree?.id||null;render();return;}
+    if(button.dataset.tab){state.tab=button.dataset.tab;render();focusPage();return;}if(button.dataset.buildTab){if(button.dataset.buildTab==='parameters')fullEditor=true;guidedStep=null;state.tab='build';state.buildTab=button.dataset.buildTab;render();focusPage();return;}if(button.dataset.strategy){state.strategyId=button.dataset.strategy;state.inputStrategyId=null;state.nodeId=strategy().tree?.id||null;render();return;}
     if(state.ioBusy||(state.busy&&!['save','export','print','cancel-psa','toggle-transition-costs'].includes(button.dataset.action))){notify('Wait for the PSA run to finish or cancel it before editing inputs.');return;}
     if(button.dataset.guidedType){const type=button.dataset.guidedType;const p=startingProject(type);launchWizard(p,true);return;}
     if(button.dataset.guidedTemplate){const p=templates().find(x=>x.id===button.dataset.guidedTemplate);if(p)launchWizard(p,true);else notify('This example is unavailable in this build.');return;}
@@ -661,8 +744,10 @@
       installReplacement(startingProject('comparison'),{analyze:false});focusPage();return;
     }
     if(['student-guide','previous-student-step','next-student-step'].includes(action)) {
+      const steps=studentTreeView()?treeSections():studentSteps;
       if(action==='student-guide')guidedStep=guidedStep===null?0:null;
-      else guidedStep=Math.max(0,Math.min(studentSteps.length-1,(guidedStep||0)+(action==='next-student-step'?1:-1)));
+      else guidedStep=Math.max(0,Math.min(steps.length-1,(guidedStep||0)+(action==='next-student-step'?1:-1)));
+      if(studentTreeView() && guidedStep!==null)state.buildTab=steps[guidedStep][0];
       render();focusPage();return;
     }
     if(action==='switch-editor') {

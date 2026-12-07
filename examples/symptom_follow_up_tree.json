@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "id": "symptom_follow_up",
+  "name": "Follow-up after treatment",
+  "type": "tree",
+  "description": "Compare expected follow-up costs when symptoms respond differently to two programmes.",
+  "settings": {
+    "cycles": 1,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "USD",
+    "discountCost": 0,
+    "discountEffect": 0,
+    "outcome": "qalys",
+    "timing": "end",
+    "wtp": 20000
+  },
+  "parameters": [],
+  "states": [],
+  "strategies": [
+    {
+      "id": "usual",
+      "name": "Usual care",
+      "initialCost": "0",
+      "tree": {
+        "id": "usual_response",
+        "name": "Initial response",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "children": [
+          {
+            "id": "usual_relief",
+            "name": "Relief",
+            "type": "terminal",
+            "prob": "0.70",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "children": []
+          },
+          {
+            "id": "usual_persistent",
+            "name": "Persistent symptoms",
+            "type": "chance",
+            "prob": "0.30",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "children": [
+              {
+                "id": "usual_planned",
+                "name": "Planned visit",
+                "type": "terminal",
+                "prob": "0.75",
+                "cost": "100",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "direct",
+                "children": []
+              },
+              {
+                "id": "usual_urgent",
+                "name": "Urgent visit",
+                "type": "terminal",
+                "prob": "0.25",
+                "cost": "300",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "direct",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "programme",
+      "name": "New programme",
+      "initialCost": "0",
+      "tree": {
+        "id": "programme_response",
+        "name": "Initial response",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "children": [
+          {
+            "id": "programme_relief",
+            "name": "Relief",
+            "type": "terminal",
+            "prob": "0.80",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "children": []
+          },
+          {
+            "id": "programme_persistent",
+            "name": "Persistent symptoms",
+            "type": "chance",
+            "prob": "0.20",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "children": [
+              {
+                "id": "programme_planned",
+                "name": "Planned visit",
+                "type": "terminal",
+                "prob": "0.75",
+                "cost": "100",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "direct",
+                "children": []
+              },
+              {
+                "id": "programme_urgent",
+                "name": "Urgent visit",
+                "type": "terminal",
+                "prob": "0.25",
+                "cost": "300",
+                "effect": "0",
+                "time": "0",
+                "payoffMode": "direct",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "Illustrative cost-only classroom exercise. An urgent visit costs USD 300 and a planned visit costs USD 100. All other costs and all health outcome inputs are zero.",
+  "provenance": "Health Economics ModelLab student guide, version 0.9. Teaching inputs only."
+}

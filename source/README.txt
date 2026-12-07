@@ -1,6 +1,6 @@
 MODELLAB SOURCE PACKAGE
 
-Release 0.8 | 7 December 2026 | Anderson E. Stanciole
+Release 0.9 | 7 December 2026 | Anderson E. Stanciole
 
 REPRODUCE THIS RELEASE
 
@@ -16,11 +16,25 @@ build_manifest.json. The repository root contains the published copy of that
 HTML and manifest. Use the root HTML for distribution and check its SHA-256
 against the manifest after rebuilding.
 
-The student comparison interface uses src/student.js and src/student.css. The
-same numerical engine powers the student view and full editor. The package root
-contains ModelLab_Quickstart.txt, the editable ModelLab_Student_Guide_v0_8.md
-and its printable counterpart ModelLab_Student_Guide_v0_8.pdf. The guide
-includes two transition matrices and an independently checkable patient count.
+The student comparison uses src/student.js and src/student.css. The
+branch outline and selected-node editor use src/pathways.js and
+src/pathways.css. The student view and full editor use the same model
+schema and numerical engine. The repository root contains the quickstart,
+ModelLab_Student_Guide_v0_9.md and ModelLab_Student_Guide_v0_9.pdf.
+The guide covers a nested decision tree, a branch entering a cohort and
+a two-strategy Markov comparison with checks that can be calculated by hand.
+
+Current UI regression checks (Playwright and Chromium):
+
+  node qa/pathways_09.cjs deliverables/Health_Economics_ModelLab.html
+  node qa/student_workflow.cjs deliverables/Health_Economics_ModelLab.html
+  node qa/branch_capacity_browser.cjs
+
+The capacity browser test opens the published HTML from the repository root.
+It edits the last of 8,192 outcomes, runs the tree, saves it, and checks it in
+a fresh browser session. Set CHROME_PATH to use a local Chromium executable.
+To check wide decisions and nested chance events with Node.js alone, run
+  node qa/branch_capacity.cjs
 
 REGRESSION SUITES FROM 0.7
 

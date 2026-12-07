@@ -12,6 +12,12 @@
 .patient-count-table td { font-variant-numeric: tabular-nums; }
 .patient-page-nav { margin-top: 7px; }
 .patient-page-nav button { font: inherit; color: #24515d; background: white; border: 1px solid #c4d4d7; border-radius: 5px; padding: 6px 12px; }
+.pathway-strategy { margin: 16px 0 24px; }
+.pathway-strategy h3 { margin-bottom: 8px; }
+.pathway-strategy .results-table { margin: 8px 0; }
+.pathway-table th[scope=row] { font-weight: 500; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.pathway-table td { font-variant-numeric: tabular-nums; }
+.pathway-table tfoot th,.pathway-table tfoot td { font-weight: 650; border-top: 2px solid var(--line,#ccd9dd); }
 @media(max-width:760px) { .patient-chart-grid { grid-template-columns: 1fr; } }
 .result-view-tabs {
   display: flex;

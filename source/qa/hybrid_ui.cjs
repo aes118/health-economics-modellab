@@ -20,8 +20,10 @@ const closeWizard=()=>{while(w.ModelWizard.isOpen())click('[data-wizard-action="
  click('[data-action="new"]');for(const type of ['tree','markov','hybrid'])assert($('[data-guided-type="'+type+'"]'));
  assert.equal($('[data-guided-type="hybrid"]').closest('details'),null);
  click('[data-new-type="markov"]');assert.equal(w.ModelLab.getProject().strategies.length,1);w.ModelLab.run();
- assert.match($('.kpi-grid').textContent,/Expected cost/);assert.doesNotMatch($('.kpi-grid').textContent,/Comparator|Highest NMB/);
- w.ModelLab.showTab('sensitivity');assert.match($('.main-panel').textContent,/at least two strategies/);
+ const expected=[...d.querySelectorAll('#results-charts .results-table')].find(table=>table.querySelector('summary').textContent.startsWith('Expected outcomes'));
+ assert(expected,'Missing standalone expected outcomes');assert.match(expected.querySelector('thead').textContent,/Cost.*QALY/);
+ assert.equal(expected.querySelectorAll('tbody tr').length,1);assert.equal(d.querySelector('.cea-reading, #comparator-select'),null);
+ w.ModelLab.showTab('sensitivity');assert.match($('.main-panel').textContent,/second strategy enables incremental sensitivity analysis/i);
  passed.push('Three primary model choices preserve standalone and combined comparison workflows');
  const combinedInsertion=w.ModelTemplates.get('blank_tree');combinedInsertion.modelKind='hybrid';w.ModelLab.setProject(combinedInsertion);assert.equal(w.ModelLab.getState().treeDiagramMode,'all');
  assert.match($('#model-diagram').textContent,/Initial decision/i);
@@ -34,7 +36,7 @@ const closeWizard=()=>{while(w.ModelWizard.isOpen())click('[data-wizard-action="
  w.ModelLab.setProject(w.ModelTemplates.get('hiv_decision_markov'));const base=json(),stored=store(),baseResult=w.ModelLab.getResult();
  const outer=w.ModelLab.getProject(),nodeId=nodes(outer.strategies[0].tree).find(n=>n.type==='markov').id;
  assert(w.ModelLab.openMarkovBranch(nodeId));assert.equal(w.ModelLab.getProject().type,'markov');assert.equal(w.ModelLab.getProject().strategies.length,1);
- assert.match($('.branch-banner').textContent,/Decision tree.*Monotherapy/);assert($('[data-action="add-strategy"]').disabled);assert($('[data-scope="settings"][data-field="discountCost"]').disabled);
+ assert.match($('.branch-banner').textContent,/Monotherapy.*Markov cohort inputs/);assert($('[data-action="add-strategy"]').disabled);assert($('[data-scope="settings"][data-field="discountCost"]').disabled);
  change('[data-scope="settings"][data-field="cycles"]',5);assert.equal(store(),stored);
  change('[data-scope="settings"][data-field="discountCost"]',99);assert.equal(w.ModelLab.getProject().settings.discountCost,outer.settings.discountCost);
  assert(w.ModelLab.cancelBranch());assert.equal(json(),base);assert.equal(w.ModelLab.getResult(),baseResult);assert.equal(store(),stored);

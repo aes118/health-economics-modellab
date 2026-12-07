@@ -7,7 +7,9 @@ const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright');
 
 async function main() {
-  const browser = await chromium.launch({headless:true,channel:process.env.MODELLAB_BROWSER_CHANNEL || 'chrome'});
+  const browser = await chromium.launch({headless:true,
+    executablePath:process.env.CHROME_PATH || undefined,
+    channel:process.env.CHROME_PATH ? undefined : process.env.MODELLAB_BROWSER_CHANNEL || 'chrome'});
   try {
     const page=await browser.newPage({viewport:{width:1280,height:800},offline:true,locale:'en-US'});
     const errors=[];

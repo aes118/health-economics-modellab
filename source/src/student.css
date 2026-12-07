@@ -37,6 +37,13 @@
 .student-editor .st-hint { margin:-.3rem 0 .9rem; }
 .student-editor .st-footer { margin-top:.6rem; }
 .student-editor .st-rewards { margin-top:.65rem; }
+.student-editor .st-flow { margin-top:.65rem; }
+.student-editor .st-flow-body { margin-top:.6rem; display:flex; align-items:flex-start; flex-wrap:wrap; gap:.6rem 1.2rem; }
+.student-editor .st-flow-body > label { flex:0 1 13rem; }
+.student-editor .st-flow-body > div { flex:1 1 16rem; }
+.student-editor .st-flow-body p { margin:.1rem 0 .35rem; color:#304d5c; font-size:.88rem; }
+.student-editor .st-destinations { list-style:none; display:flex; gap:.35rem; flex-wrap:wrap; margin:0; padding:0; }
+.student-editor .st-destinations li { display:flex; flex-wrap:wrap; gap:.45rem; padding:.2rem .5rem; border:1px solid #c5d7d9; border-radius:.3rem; font-size:.85rem; }
 .student-editor summary { cursor:pointer; font-weight:650; color:#185a67; }
 .student-editor .st-rewards[open] summary, .student-editor .st-eval[open] summary { margin-bottom:.8rem; }
 .student-editor .st-rewards table { margin-top:.55rem; }

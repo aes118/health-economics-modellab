@@ -361,12 +361,11 @@
     if (!strategy.tree) fail(label + ': add a tree root.');
     if (strategy.tree.prob !== undefined && !near(expr(strategy.tree.prob, env, label + ' root probability'), 1)) fail(label + ': the strategy root must have probability 1. Probabilities on children define chance branches.');
     const seen = new WeakSet(), identifiers = new Set(), records = new Map(), policy = [], embedded = new Map();
-    let count = 0;
     function rollback(node, depth) {
       if (!node || typeof node !== 'object' || Array.isArray(node)) fail(label + ': invalid tree node.');
       if (seen.has(node)) fail(label + ': a tree cannot contain cycles or shared child objects.');
       seen.add(node);
-      if (++count > 5000 || depth > 150) fail('Tree exceeds the classroom browser guard (5,000 nodes or 150 levels). Split the model into simpler strategies.');
+      if (depth > 150) fail(label + ': this pathway is more than 150 levels deep. Shorten the nested path before running it.');
       if (typeof node.id !== 'string' || !node.id || identifiers.has(node.id)) fail(label + ': every tree node needs a unique identifier.');
       identifiers.add(node.id);
       const name = node.name || node.id, prefix = label + ', node ' + name;
@@ -390,6 +389,10 @@
       const leaf = node.type === 'terminal' || node.type === 'markov';
       if (leaf && children.length) fail(prefix + ': terminal and Markov nodes cannot have tree children.');
       if (!leaf && !children.length) fail(prefix + ': add at least one branch.');
+      if (node.type === 'chance') {
+        const missing = children.find(child => child && typeof child.prob === 'string' && !child.prob.trim());
+        if (missing) fail(prefix + ': enter the probability for ' + (missing.name || missing.id) + '. Use 0 for an impossible branch or auto for the remainder.');
+      }
       if (node.type === 'markov') {
         const model = effectiveMarkovProject(Object.assign({}, project, {settings}), node);
         model.parameters.forEach(parameter => parameter.value = params[parameter.name]);

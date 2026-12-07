@@ -171,9 +171,10 @@ async function main() {
     const legacy=path.resolve(__dirname,'../../examples/blank_hybrid.json');
     const original=JSON.parse(fs.readFileSync(legacy,'utf8'));
     const reference=await page.evaluate(p=>ModelEngine.run(p).results,original);
-    await openFile(legacy); await page.locator('#student-editor').waitFor();
+    await openFile(legacy); await page.locator('#student-pathways').waitFor();
     assert.deepEqual((await run()).results,reference);
     await page.getByRole('button',{name:'Build model',exact:true}).click();
+    await page.locator('[data-build-tab="cohorts"]').click();
     const branch=original.strategies[0], states=branch.tree.markovModel.states;
     await enter(branch.name+': '+states[0].name+' to '+states[1].name,'0.16');
     const changed=await project();
