@@ -81,7 +81,12 @@
     p.strategies.forEach(s=>{s.id=String(s.id||uid('strategy'));s.name=String(s.name||'Strategy');s.initialCost=s.initialCost==null?'0':s.initialCost;s.cycleCost=s.cycleCost==null?'0':s.cycleCost;
       for(const k of ['transitions','transitionCosts','stateCosts','stateUtilities'])s[k]=s[k]&&typeof s[k]==='object'?s[k]:{};
       if(p.type==='tree'){s.tree=s.tree||copy(base.strategies[0].tree);nodeDefaults(s.tree);}
-      for(const from of p.states){if(!s.transitions[from.id])s.transitions[from.id]={};for(const to of p.states)if(s.transitions[from.id][to.id]==null)s.transitions[from.id][to.id]=from.id===to.id?'auto':'0';}
+      for(const from of p.states){
+        const row=s.transitions[from.id];
+        if(row==null || (typeof row==='object' && !Array.isArray(row) && !Object.keys(row).length)){
+          s.transitions[from.id]=Object.fromEntries(p.states.map(to=>[to.id,from.death?(to.id===from.id?'1':'0'):'']));
+        }
+      }
     });p.analysis={...p.analysis,...analysisSettings(p,p.analysis)};return p;
   }
   function analysisSettings(project, metadata = {}) {

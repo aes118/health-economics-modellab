@@ -756,6 +756,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (population.some((v) => v < 0 || v > 1) || !near(sum(population), 1)) fail('Initial state proportions must be in 0–1 and sum to 1. Current total: ' + sum(population).toPrecision(7));
     const alive = states.map((state) => state.death ? 0 : 1);
     const label = strategy.name || strategy.id;
+    for (const from of states) {
+      const row = strategy.transitions?.[from.id];
+      const present = row && typeof row === 'object' && !Array.isArray(row)
+        ? states.filter(to => own(row, to.id)) : [];
+      if ((!present.length || present.every(to => String(row[to.id] ?? '').trim() === '')) && !from.death)
+        fail(label + ': enter the missing transition row for ' + from.name + '.');
+      if (present.length && present.length < count)
+        addWarning(warnings, label + ', transitions from ' + from.name + ': omitted cells use zero, or the remaining probability for an omitted diagonal.');
+      for (const to of present) {
+        if (row[to.id] == null || String(row[to.id]).trim() === '')
+          fail(label + ': enter a transition probability from ' + from.name + ' to ' + to.name + '.');
+      }
+    }
     const initialCost = expr(strategy.initialCost, baseEnv, label + ' initial cost');
     let cost = initialCost, effect = 0, ly = 0, qalys = 0, rawCost = initialCost, rawLY = 0, rawQ = 0;
     const trace = [], rewards = [], stateDetails = [];
@@ -1020,7 +1033,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         if (low >= high) fail(parameter.name + ': sensitivity lower bound must be less than the upper bound.');
         const midpoint = base.parameters[parameter.name];
         if (midpoint < low || midpoint > high) addWarning(warnings, parameter.name + ': the base value is outside the selected sensitivity range.');
-        let lowResult, highResult;
+        let lowResult, highResult, minINMB = Infinity, maxINMB = -Infinity;
         for (let step = 0; step < points; step++) {
           const value = low + (high - low) * step / (points - 1);
           const override = Object.assign({}, options.parameters || {}, {[parameter.name]: value});
@@ -1030,12 +1043,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           const cost = b.cost - a.cost, effect = b.effect - a.effect, inmb = wtp * effect - cost;
           const item = {parameter: parameter.name, value, cost, effect, inmb};
           curves.push(item);
+          minINMB = Math.min(minINMB, inmb);
+          maxINMB = Math.max(maxINMB, inmb);
           if (step === 0) lowResult = item;
           if (step === points - 1) highResult = item;
         }
         rows.push({parameter: parameter.name, low, base: midpoint, high,
           lowINMB: lowResult.inmb, highINMB: highResult.inmb, lowCost: lowResult.cost, highCost: highResult.cost,
-          lowEffect: lowResult.effect, highEffect: highResult.effect, span: Math.abs(highResult.inmb - lowResult.inmb)});
+          lowEffect: lowResult.effect, highEffect: highResult.effect, minINMB, maxINMB, span: maxINMB - minINMB});
       }
       if (!rows.length) fail('Enter low and high bounds for at least one parameter to run one-way sensitivity analysis.');
       rows.sort((a, b) => b.span - a.span);
@@ -1859,17 +1874,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function tornado(project,result) {
     const rows=(result.rows||[]).slice().sort((a,b)=>b.span-a.span),id='ml-chart-'+(++serial),width=780,height=Math.max(240,rows.length*47+135),left=270,right=width-25,top=25,bottom=height-110;
-    const values=rows.flatMap(r=>[r.lowINMB,r.highINMB]).concat(result.baseINMB),xd=domain(values,false,.15),X=v=>left+(v-xd[0])/(xd[1]-xd[0])*(right-left);
+    const values=rows.flatMap(r=>[r.minINMB,r.maxINMB]).concat(result.baseINMB),xd=domain(values,false,.15),X=v=>left+(v-xd[0])/(xd[1]-xd[0])*(right-left);
     const pair=comparisonPair(project,result);
-    let html=svgStart(id,'One-way sensitivity tornado',width,height,`Incremental net monetary benefit at low and high parameter values. Target: ${pair.target}; comparator: ${pair.comparator}; WTP: ${result.wtp??project.settings.wtp} ${currency(project)} per ${outcome(project)}.`);
+    let html=svgStart(id,'One-way sensitivity tornado',width,height,`Range of incremental net monetary benefit across sampled input values. Target: ${pair.target}; comparator: ${pair.comparator}; WTP: ${result.wtp??project.settings.wtp} ${currency(project)} per ${outcome(project)}.`);
     ticks(...xd).forEach(v=>{html+=`<line x1="${X(v)}" x2="${X(v)}" y1="${top}" y2="${bottom}" stroke="${GRID}"/>`+text(X(v),bottom+23,short(v),'text-anchor="middle"');});
-    rows.forEach((r,i)=>{const y=top+22+i*47,b=X(result.baseINMB),l=X(r.lowINMB),h=X(r.highINMB);
+    rows.forEach((r,i)=>{const y=top+22+i*47,l=X(r.minINMB),h=X(r.maxINMB);
       html+=text(left-15,y-2,r.parameter,'text-anchor="end" font-weight="600"')+text(left-15,y+14,`${num(r.low,4)} to ${num(r.high,4)}; base ${num(r.base,4)}`,'text-anchor="end" font-size="9" fill="'+MUTED+'"');
-      html+=`<rect x="${Math.min(b,l)}" y="${y-9}" width="${Math.max(.5,Math.abs(l-b))}" height="9" fill="${COLORS[0]}"/><rect x="${Math.min(b,h)}" y="${y+2}" width="${Math.max(.5,Math.abs(h-b))}" height="9" fill="${COLORS[1]}"/>`;
+      html+=`<rect x="${l}" y="${y-7}" width="${Math.max(1,h-l)}" height="14" fill="${COLORS[0]}"/>`;
     });
     html+=`<line x1="${X(result.baseINMB)}" x2="${X(result.baseINMB)}" y1="${top}" y2="${bottom}" stroke="${INK}" stroke-dasharray="3 3"/>`+text((left+right)/2,bottom+47,`Incremental NMB (${currency(project)} per person)`,'text-anchor="middle" font-weight="600"');
-    html+=legend([{name:'Input at low value',color:COLORS[0]},{name:'Input at high value',color:COLORS[1]},{name:'Base INMB '+num(result.baseINMB,1),color:INK,dash:'3 3'}],height-22,width)+'</svg>';
-    return card('One-way sensitivity tornado',html,id,'Only one input changes at a time. Ranges are those entered in the parameter table; they are not automatically confidence intervals.');
+    html+=legend([{name:'Sampled INMB range',color:COLORS[0]},{name:'Base INMB '+num(result.baseINMB,1),color:INK,dash:'3 3'}],height-22,width)+'</svg>';
+    return card('One-way sensitivity tornado',html,id,'Each bar spans the lowest to highest incremental NMB found on the sampled grid. Between-grid extremes can be missed. Ranges are those entered in the parameter table; they are not automatically confidence intervals.');
   }
   function scatter(project,psa,wtp) {
     const id='ml-chart-'+(++serial),draws=psa.draws||[],xd=domain(draws.map(r=>r.effect),true,.08),yd=domain(draws.map(r=>r.cost),true,.08);
@@ -1889,13 +1904,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     let html='';
     if(oneway){html+=messages(oneway);if(oneway.valid && oneway.rows?.length){
       const top=oneway.rows.reduce((best,row)=>row.span>best.span?row:best,oneway.rows[0]);
-      const spread=top.span>0?`The largest difference between endpoint results is ${money(project,top.span)} for ${top.parameter}.`:'The endpoints give the same incremental NMB for every selected parameter.';
+      const spread=top.span>0?`The largest sampled INMB range is ${money(project,top.span)} for ${top.parameter}.`:'Each selected parameter has constant incremental NMB across its sampled values.';
       const switching=oneway.rows.filter(row=>{
         const samples=[oneway.baseINMB,row.lowINMB,row.highINMB,...(oneway.curves||[]).filter(pt=>pt.parameter===row.parameter).map(pt=>pt.inmb)];
         return samples.some(v=>v<0)&&samples.some(v=>v>0);
       });
       html+='<h2 class="result-section-title">One-way sensitivity</h2>'+comparisonNote(project,oneway)+'<p class="pair-reading">'+esc(spread)+' '+esc(switching.length?'The preferred member of this pair changes across tested values for '+switching.map(r=>r.parameter).join(', ')+'.':'The sampled values show no reversal in the sign of incremental NMB.')+'</p><div class="chart-grid">'+tornado(project,oneway)+'<section class="chart-card"><div class="chart-toolbar"><h3>Parameter curve</h3><label>Parameter <select data-sensitivity-curve>'+oneway.rows.map(r=>`<option value="${esc(r.parameter)}">${esc(r.parameter)}</option>`).join('')+'</select></label></div><div data-curve-output></div></section></div>';
-      html+=table('One-way sensitivity endpoints',oneway.rows,[{key:'parameter',label:'Parameter'},{key:'low',label:'Low',format:v=>num(v,5)},{key:'base',label:'Base',format:v=>num(v,5)},{key:'high',label:'High',format:v=>num(v,5)},{key:'lowINMB',label:'INMB at low',format:v=>num(v,3)},{key:'highINMB',label:'INMB at high',format:v=>num(v,3)},{key:'span',label:'Span',format:v=>num(v,3)}]);
+      html+=table('One-way sensitivity endpoints',oneway.rows,[{key:'parameter',label:'Parameter'},{key:'low',label:'Low',format:v=>num(v,5)},{key:'base',label:'Base',format:v=>num(v,5)},{key:'high',label:'High',format:v=>num(v,5)},{key:'lowINMB',label:'INMB at low',format:v=>num(v,3)},{key:'highINMB',label:'INMB at high',format:v=>num(v,3)},{key:'span',label:'Sampled INMB span',format:v=>num(v,3)}]);
     }}
     if(psa){html+=messages(psa);if(psa.valid && psa.draws?.length){const wtp=Number(psa.wtp??project.settings.wtp)||0;
       const draws=psa.draws,count=draws.length,positive=draws.filter(d=>d.inmb>0).length,tied=draws.filter(d=>d.inmb===0).length;
@@ -3209,7 +3224,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const cum=slideBase(ppt,description+' — cumulative results',conditional+'Totals include the Markov initial cost.'+(c.nodeId?' Earlier tree rewards are in the overall CEA table.':''));miniTitle(cum,'Cumulative cost',.65,1.55,5.9);cum.addChart(ppt.ChartType.line,[series('Cost',cycleRows,'cumulativeCost')],chartOpts(.55,1.95,6.05,4.5,'Years since entry',currency+' per entrant',{showLegend:false,catAxisLabelFrequency:freq}));miniTitle(cum,'Cumulative '+effect,6.85,1.55,5.9);cum.addChart(ppt.ChartType.line,[series(effect,cycleRows,'cumulativeEffect')],chartOpts(6.65,1.95,6.05,4.5,'Years since entry',effect+' per entrant',{showLegend:false,catAxisLabelFrequency:freq}));
     }
     if(project.type==='tree')for(const r of results){if(r.paths?.length)tableSlide(ppt,r.name+' — pathway contributions',['Pathway','Joint probability','Path cost','Expected cost','Path outcome','Expected outcome'],r.paths.map(p=>[p.pathway||p.label||p.path,fmt(p.probability,8),fmt(p.cost,3),fmt(p.expectedCost??p.probability*p.cost,5),fmt(p.effect,5),fmt(p.expectedEffect??p.probability*p.effect,7)]),[3.2,1.6,1.7,1.8,1.8,2.1],'Costs in '+currency+'; outcome in '+effect+'. Complete path payoffs include earlier rewards.');}
-    if(options.owsa?.valid&&options.owsa.rows?.length){const s=slideBase(ppt,'One-way sensitivity analysis','Target '+(results.find(r=>r.id===options.owsa.targetId)?.name||options.owsa.targetId)+' versus '+(results.find(r=>r.id===options.owsa.comparatorId)?.name||options.owsa.comparatorId)+'. WTP '+fmt(options.owsa.wtp,2)+' '+currency+' / '+oneUnit(project)+'.');const rows=options.owsa.rows.slice(0,16);s.addChart(ppt.ChartType.bar,[{name:'Lower input value',labels:rows.map(r=>r.parameter),values:rows.map(r=>r.lowINMB)},{name:'Upper input value',labels:rows.map(r=>r.parameter),values:rows.map(r=>r.highINMB)}],chartOpts(.6,1.65,12.0,4.95,'Parameter','Incremental NMB ('+currency+')',{barDir:'bar',showValue:false}));if(options.owsa.rows.length>16)s.addText('First 16 parameters shown; full one-way results are in Excel.',{x:.65,y:6.7,w:12,h:.22,fontSize:9,color:C.muted,margin:0});}
+    if(options.owsa?.valid&&options.owsa.rows?.length){const s=slideBase(ppt,'One-way sensitivity analysis','Target '+(results.find(r=>r.id===options.owsa.targetId)?.name||options.owsa.targetId)+' versus '+(results.find(r=>r.id===options.owsa.comparatorId)?.name||options.owsa.comparatorId)+'. WTP '+fmt(options.owsa.wtp,2)+' '+currency+' / '+oneUnit(project)+'.');const rows=options.owsa.rows.slice(0,16);s.addChart(ppt.ChartType.bar,[{name:'Lowest sampled INMB',labels:rows.map(r=>r.parameter),values:rows.map(r=>r.minINMB)},{name:'Highest sampled INMB',labels:rows.map(r=>r.parameter),values:rows.map(r=>r.maxINMB)}],chartOpts(.6,1.65,12.0,4.95,'Parameter','Incremental NMB ('+currency+')',{barDir:'bar',showValue:false}));if(options.owsa.rows.length>16)s.addText('First 16 parameters shown; full one-way results are in Excel.',{x:.65,y:6.7,w:12,h:.22,fontSize:9,color:C.muted,margin:0});}
     if(options.psa?.valid&&options.psa.draws?.length){const all=options.psa.draws,step=Math.max(1,Math.ceil(all.length/5000)),draws=all.filter((_,i)=>i%step===0),s=slideBase(ppt,'Probabilistic cost-effectiveness plane','Target '+(results.find(r=>r.id===options.psa.targetId)?.name||options.psa.targetId)+' versus '+(results.find(r=>r.id===options.psa.comparatorId)?.name||options.psa.comparatorId)+'; '+all.length+' draws, seed '+options.psa.seed+'.');s.addChart(ppt.ChartType.scatter,[{name:'Incremental '+effect,values:draws.map(r=>r.effect)},{name:'PSA draws',values:draws.map(r=>r.cost)}],chartOpts(.7,1.65,11.9,4.95,'Incremental '+effect,'Incremental cost ('+currency+')',{showLegend:false,showMarker:true,lineSize:0,markerSize:3,showLine:false}));s.addText((step>1?'Every '+step+'th draw shown; all draws are in Excel. ':'')+'Costs and outcomes are paired within each sampled parameter set.',{x:.7,y:6.68,w:11.9,h:.25,fontSize:9.5,color:C.muted,margin:0});}
     if(options.psa?.valid&&options.psa.ceac?.length){const s=slideBase(ppt,'Cost-effectiveness acceptability','Completed PSA: '+options.psa.iterations+' draws; seed '+options.psa.seed+'. Each draw compares all strategies at each threshold. '+policyDescription(options.psa,currency,oneUnit(project)));const rows=options.psa.ceac;s.addChart(ppt.ChartType.line,results.map(r=>({name:r.name,labels:rows.map(x=>String(x.wtp)),values:rows.map(x=>x.probabilities[r.id]||0)})),chartOpts(.6,1.65,12.0,4.95,'WTP ('+currency+' / '+oneUnit(project)+')','Probability of highest NMB',{valAxisMinVal:0,valAxisMaxVal:1,valAxisLabelFormatCode:'0%',catAxisLabelFrequency:String(Math.max(1,Math.ceil(rows.length/8)))}));}
     const notes=[['Interpretation','Results depend on the model structure, sources, horizon and assumptions. Validate them before informing real-world decisions.'],['Uncertainty',options.psa?.valid?'PSA included: '+options.psa.iterations+' draws; seed '+options.psa.seed+'.':'No completed PSA is included in this export.'],['Source / provenance',project.provenance||'User-supplied model inputs.'],['Model notes',project.notes||'No additional notes supplied.'],['Acknowledgement',global.ModelLabLegal?.acknowledgement||'Developed using ModelLab, created by '+creator()+'.']];tableSlide(ppt,'Sources and interpretation',['Topic','Note'],notes.map(([a,b])=>[a,String(b).length>1200?String(b).slice(0,1190)+'…':b]),[2.7,9.5],'Full input provenance and notes are preserved in the model and input workbook.');
@@ -3305,7 +3320,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     p.strategies.forEach(s=>{s.id=String(s.id||uid('strategy'));s.name=String(s.name||'Strategy');s.initialCost=s.initialCost==null?'0':s.initialCost;s.cycleCost=s.cycleCost==null?'0':s.cycleCost;
       for(const k of ['transitions','transitionCosts','stateCosts','stateUtilities'])s[k]=s[k]&&typeof s[k]==='object'?s[k]:{};
       if(p.type==='tree'){s.tree=s.tree||copy(base.strategies[0].tree);nodeDefaults(s.tree);}
-      for(const from of p.states){if(!s.transitions[from.id])s.transitions[from.id]={};for(const to of p.states)if(s.transitions[from.id][to.id]==null)s.transitions[from.id][to.id]=from.id===to.id?'auto':'0';}
+      for(const from of p.states){
+        const row=s.transitions[from.id];
+        if(row==null || (typeof row==='object' && !Array.isArray(row) && !Object.keys(row).length)){
+          s.transitions[from.id]=Object.fromEntries(p.states.map(to=>[to.id,from.death?(to.id===from.id?'1':'0'):'']));
+        }
+      }
     });p.analysis={...p.analysis,...analysisSettings(p,p.analysis)};return p;
   }
   function analysisSettings(project, metadata = {}) {

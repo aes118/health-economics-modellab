@@ -157,6 +157,10 @@ Make a change in Excel
 When a check fails
 Probability error. Identify the strategy, event or originating state, then check the outgoing probabilities at the stated cycle. Use at most one auto per row or group. Correct invalid ranges or sampled probabilities before rerunning sensitivity.
 
+Missing transition row. For every living state, enter its outgoing probabilities, including explicit values for a state that always stays in place. In older partially specified rows, omitted off-diagonal cells count as zero and an omitted diagonal takes the remaining probability. Death states stay absorbing.
+
+One-way sensitivity. The tornado ranks parameters by the difference between the highest and lowest incremental net monetary benefit on the sampled grid. The endpoint table and parameter curve show how the result changes. A peak between grid points may be missed.
+
 Unexpected total. Check units, horizon and reward timing. For trees, sum the weighted terminal pathway contributions. For cohorts, add the initial cost and the discounted rewards across all cycles.
 
 Interrupted session. Open your downloaded JSON. For a partly complete model, review the issues, choose Open draft, correct the inputs and run again. After replacing a model, Restore previous workspace can recover the model you just replaced. With local storage blocked, that recovery lasts only for the current session.

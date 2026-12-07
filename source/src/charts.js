@@ -401,17 +401,17 @@
   }
   function tornado(project,result) {
     const rows=(result.rows||[]).slice().sort((a,b)=>b.span-a.span),id='ml-chart-'+(++serial),width=780,height=Math.max(240,rows.length*47+135),left=270,right=width-25,top=25,bottom=height-110;
-    const values=rows.flatMap(r=>[r.lowINMB,r.highINMB]).concat(result.baseINMB),xd=domain(values,false,.15),X=v=>left+(v-xd[0])/(xd[1]-xd[0])*(right-left);
+    const values=rows.flatMap(r=>[r.minINMB,r.maxINMB]).concat(result.baseINMB),xd=domain(values,false,.15),X=v=>left+(v-xd[0])/(xd[1]-xd[0])*(right-left);
     const pair=comparisonPair(project,result);
-    let html=svgStart(id,'One-way sensitivity tornado',width,height,`Incremental net monetary benefit at low and high parameter values. Target: ${pair.target}; comparator: ${pair.comparator}; WTP: ${result.wtp??project.settings.wtp} ${currency(project)} per ${outcome(project)}.`);
+    let html=svgStart(id,'One-way sensitivity tornado',width,height,`Range of incremental net monetary benefit across sampled input values. Target: ${pair.target}; comparator: ${pair.comparator}; WTP: ${result.wtp??project.settings.wtp} ${currency(project)} per ${outcome(project)}.`);
     ticks(...xd).forEach(v=>{html+=`<line x1="${X(v)}" x2="${X(v)}" y1="${top}" y2="${bottom}" stroke="${GRID}"/>`+text(X(v),bottom+23,short(v),'text-anchor="middle"');});
-    rows.forEach((r,i)=>{const y=top+22+i*47,b=X(result.baseINMB),l=X(r.lowINMB),h=X(r.highINMB);
+    rows.forEach((r,i)=>{const y=top+22+i*47,l=X(r.minINMB),h=X(r.maxINMB);
       html+=text(left-15,y-2,r.parameter,'text-anchor="end" font-weight="600"')+text(left-15,y+14,`${num(r.low,4)} to ${num(r.high,4)}; base ${num(r.base,4)}`,'text-anchor="end" font-size="9" fill="'+MUTED+'"');
-      html+=`<rect x="${Math.min(b,l)}" y="${y-9}" width="${Math.max(.5,Math.abs(l-b))}" height="9" fill="${COLORS[0]}"/><rect x="${Math.min(b,h)}" y="${y+2}" width="${Math.max(.5,Math.abs(h-b))}" height="9" fill="${COLORS[1]}"/>`;
+      html+=`<rect x="${l}" y="${y-7}" width="${Math.max(1,h-l)}" height="14" fill="${COLORS[0]}"/>`;
     });
     html+=`<line x1="${X(result.baseINMB)}" x2="${X(result.baseINMB)}" y1="${top}" y2="${bottom}" stroke="${INK}" stroke-dasharray="3 3"/>`+text((left+right)/2,bottom+47,`Incremental NMB (${currency(project)} per person)`,'text-anchor="middle" font-weight="600"');
-    html+=legend([{name:'Input at low value',color:COLORS[0]},{name:'Input at high value',color:COLORS[1]},{name:'Base INMB '+num(result.baseINMB,1),color:INK,dash:'3 3'}],height-22,width)+'</svg>';
-    return card('One-way sensitivity tornado',html,id,'Only one input changes at a time. Ranges are those entered in the parameter table; they are not automatically confidence intervals.');
+    html+=legend([{name:'Sampled INMB range',color:COLORS[0]},{name:'Base INMB '+num(result.baseINMB,1),color:INK,dash:'3 3'}],height-22,width)+'</svg>';
+    return card('One-way sensitivity tornado',html,id,'Each bar spans the lowest to highest incremental NMB found on the sampled grid. Between-grid extremes can be missed. Ranges are those entered in the parameter table; they are not automatically confidence intervals.');
   }
   function scatter(project,psa,wtp) {
     const id='ml-chart-'+(++serial),draws=psa.draws||[],xd=domain(draws.map(r=>r.effect),true,.08),yd=domain(draws.map(r=>r.cost),true,.08);
@@ -431,13 +431,13 @@
     let html='';
     if(oneway){html+=messages(oneway);if(oneway.valid && oneway.rows?.length){
       const top=oneway.rows.reduce((best,row)=>row.span>best.span?row:best,oneway.rows[0]);
-      const spread=top.span>0?`The largest difference between endpoint results is ${money(project,top.span)} for ${top.parameter}.`:'The endpoints give the same incremental NMB for every selected parameter.';
+      const spread=top.span>0?`The largest sampled INMB range is ${money(project,top.span)} for ${top.parameter}.`:'Each selected parameter has constant incremental NMB across its sampled values.';
       const switching=oneway.rows.filter(row=>{
         const samples=[oneway.baseINMB,row.lowINMB,row.highINMB,...(oneway.curves||[]).filter(pt=>pt.parameter===row.parameter).map(pt=>pt.inmb)];
         return samples.some(v=>v<0)&&samples.some(v=>v>0);
       });
       html+='<h2 class="result-section-title">One-way sensitivity</h2>'+comparisonNote(project,oneway)+'<p class="pair-reading">'+esc(spread)+' '+esc(switching.length?'The preferred member of this pair changes across tested values for '+switching.map(r=>r.parameter).join(', ')+'.':'The sampled values show no reversal in the sign of incremental NMB.')+'</p><div class="chart-grid">'+tornado(project,oneway)+'<section class="chart-card"><div class="chart-toolbar"><h3>Parameter curve</h3><label>Parameter <select data-sensitivity-curve>'+oneway.rows.map(r=>`<option value="${esc(r.parameter)}">${esc(r.parameter)}</option>`).join('')+'</select></label></div><div data-curve-output></div></section></div>';
-      html+=table('One-way sensitivity endpoints',oneway.rows,[{key:'parameter',label:'Parameter'},{key:'low',label:'Low',format:v=>num(v,5)},{key:'base',label:'Base',format:v=>num(v,5)},{key:'high',label:'High',format:v=>num(v,5)},{key:'lowINMB',label:'INMB at low',format:v=>num(v,3)},{key:'highINMB',label:'INMB at high',format:v=>num(v,3)},{key:'span',label:'Span',format:v=>num(v,3)}]);
+      html+=table('One-way sensitivity endpoints',oneway.rows,[{key:'parameter',label:'Parameter'},{key:'low',label:'Low',format:v=>num(v,5)},{key:'base',label:'Base',format:v=>num(v,5)},{key:'high',label:'High',format:v=>num(v,5)},{key:'lowINMB',label:'INMB at low',format:v=>num(v,3)},{key:'highINMB',label:'INMB at high',format:v=>num(v,3)},{key:'span',label:'Sampled INMB span',format:v=>num(v,3)}]);
     }}
     if(psa){html+=messages(psa);if(psa.valid && psa.draws?.length){const wtp=Number(psa.wtp??project.settings.wtp)||0;
       const draws=psa.draws,count=draws.length,positive=draws.filter(d=>d.inmb>0).length,tied=draws.filter(d=>d.inmb===0).length;

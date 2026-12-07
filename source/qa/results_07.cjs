@@ -109,7 +109,7 @@ async function main() {
     const sensitivity=await page.locator('#sensitivity').innerText();
     assert.ok(sensitivity.includes(await page.evaluate(()=>expectedMean)));
     assert.match(sensitivity,/20 paired draws · seed 728/);
-    assert.match(sensitivity,/between endpoint results/);
+    assert.match(sensitivity,/largest sampled INMB range/);
     console.log('PASS seeded PSA reading agrees with draw-level incremental NMB and reports seed');
 
     await page.evaluate(()=>ModelCharts.renderModelDiagram(ModelTemplates.get('migraine_tree'),document.querySelector('#diagram')));

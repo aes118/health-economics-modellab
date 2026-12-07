@@ -276,6 +276,19 @@
     if (population.some((v) => v < 0 || v > 1) || !near(sum(population), 1)) fail('Initial state proportions must be in 0–1 and sum to 1. Current total: ' + sum(population).toPrecision(7));
     const alive = states.map((state) => state.death ? 0 : 1);
     const label = strategy.name || strategy.id;
+    for (const from of states) {
+      const row = strategy.transitions?.[from.id];
+      const present = row && typeof row === 'object' && !Array.isArray(row)
+        ? states.filter(to => own(row, to.id)) : [];
+      if ((!present.length || present.every(to => String(row[to.id] ?? '').trim() === '')) && !from.death)
+        fail(label + ': enter the missing transition row for ' + from.name + '.');
+      if (present.length && present.length < count)
+        addWarning(warnings, label + ', transitions from ' + from.name + ': omitted cells use zero, or the remaining probability for an omitted diagonal.');
+      for (const to of present) {
+        if (row[to.id] == null || String(row[to.id]).trim() === '')
+          fail(label + ': enter a transition probability from ' + from.name + ' to ' + to.name + '.');
+      }
+    }
     const initialCost = expr(strategy.initialCost, baseEnv, label + ' initial cost');
     let cost = initialCost, effect = 0, ly = 0, qalys = 0, rawCost = initialCost, rawLY = 0, rawQ = 0;
     const trace = [], rewards = [], stateDetails = [];
@@ -540,7 +553,7 @@
         if (low >= high) fail(parameter.name + ': sensitivity lower bound must be less than the upper bound.');
         const midpoint = base.parameters[parameter.name];
         if (midpoint < low || midpoint > high) addWarning(warnings, parameter.name + ': the base value is outside the selected sensitivity range.');
-        let lowResult, highResult;
+        let lowResult, highResult, minINMB = Infinity, maxINMB = -Infinity;
         for (let step = 0; step < points; step++) {
           const value = low + (high - low) * step / (points - 1);
           const override = Object.assign({}, options.parameters || {}, {[parameter.name]: value});
@@ -550,12 +563,14 @@
           const cost = b.cost - a.cost, effect = b.effect - a.effect, inmb = wtp * effect - cost;
           const item = {parameter: parameter.name, value, cost, effect, inmb};
           curves.push(item);
+          minINMB = Math.min(minINMB, inmb);
+          maxINMB = Math.max(maxINMB, inmb);
           if (step === 0) lowResult = item;
           if (step === points - 1) highResult = item;
         }
         rows.push({parameter: parameter.name, low, base: midpoint, high,
           lowINMB: lowResult.inmb, highINMB: highResult.inmb, lowCost: lowResult.cost, highCost: highResult.cost,
-          lowEffect: lowResult.effect, highEffect: highResult.effect, span: Math.abs(highResult.inmb - lowResult.inmb)});
+          lowEffect: lowResult.effect, highEffect: highResult.effect, minINMB, maxINMB, span: maxINMB - minINMB});
       }
       if (!rows.length) fail('Enter low and high bounds for at least one parameter to run one-way sensitivity analysis.');
       rows.sort((a, b) => b.span - a.span);
