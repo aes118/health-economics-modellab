@@ -160,7 +160,8 @@
     const settings = Object.assign({cycles: 20, cycleLength: 1, cohort: 1000, currency: 'USD',
       discountCost: 0, discountEffect: 0, timing: 'end', outcome: 'qalys', wtp: 20000}, project.settings || {});
     if (options.wtp !== undefined) settings.wtp = options.wtp;
-    ['cycles', 'cycleLength', 'cohort', 'discountCost', 'discountEffect', 'wtp'].forEach((k) => settings[k] = number(settings[k], k));
+    const labels = {discountCost:'Annual cost discount', discountEffect:'Annual outcome discount'};
+    ['cycles', 'cycleLength', 'cohort', 'discountCost', 'discountEffect', 'wtp'].forEach((k) => settings[k] = number(settings[k], labels[k] || k));
     if (!Number.isInteger(settings.cycles) || settings.cycles < 1 || settings.cycles > 2000) fail('Cycles must be a whole number from 1 to 2,000.');
     if (settings.cycleLength <= 0) fail('Cycle length must be greater than zero.');
     if (settings.cohort <= 0) fail('Cohort size must be greater than zero.');
@@ -390,7 +391,7 @@
       if (leaf && children.length) fail(prefix + ': terminal and Markov nodes cannot have tree children.');
       if (!leaf && !children.length) fail(prefix + ': add at least one branch.');
       if (node.type === 'chance') {
-        const missing = children.find(child => child && typeof child.prob === 'string' && !child.prob.trim());
+        const missing = children.find(child => child && (child.prob == null || String(child.prob).trim()===''));
         if (missing) fail(prefix + ': enter the probability for ' + (missing.name || missing.id) + '. Use 0 for an impossible branch or auto for the remainder.');
       }
       if (node.type === 'markov') {
@@ -507,6 +508,19 @@
       equivalentIds: equivalents.get(r.id).filter(id => id !== r.id),
       incrementalICER: i ? (r.cost - frontier[i - 1].cost) / (r.effect - frontier[i - 1].effect) : null})), extendedDominated};
   }
+  // Only strategy-root cohorts entering at the same fixed time use a shared clock.
+  function sharedCohortClock(project) {
+    if (project.type !== 'tree' || !project.strategies.length) return false;
+    const roots = project.strategies.map(arm => arm.tree);
+    const start = Number(roots[0]?.time ?? 0);
+    return roots.every(node => node?.type === 'markov' && node.markovModel?.settings &&
+      Number.isFinite(start) && Number(node.time ?? 0) === start);
+  }
+  function setCohortClock(project, values) {
+    for (const settings of [project.settings, ...project.strategies.map(arm => arm.tree.markovModel.settings)]) {
+      Object.assign(settings, values);
+    }
+  }
   function run(project, options = {}) {
     const errors = [], warnings = [];
     try {
@@ -521,6 +535,16 @@
       }
       const results = project.strategies.map((strategy) => project.type === 'markov' ? runMarkov(project, strategy, settings, params, warnings) : runTree(project, strategy, settings, params, warnings, options.fixedChoices?.get(strategy.id)));
       if (results.some((r) => !finite(r.cost) || !finite(r.effect))) fail('A model outcome is not finite. Check inputs and horizon.');
+      const followUp = results.flatMap(arm => (arm.embeddedMarkov || [])
+        .filter(branch => branch.probability > 0)
+        .map(branch => ({strategy:arm.name, path:branch.path, entry:branch.startTime,
+          end:branch.startTime + branch.result.trace.at(-1).time})));
+      const unequalFollowUp = followUp.some(branch => !near(branch.end, followUp[0].end, 1e-8));
+      if (unequalFollowUp && sharedCohortClock(project)) {
+        fail('The strategies have unequal follow-up: ' + followUp.map(b => b.strategy + ' ends at year ' +
+          Number(b.end.toPrecision(9))).join(', ') + '. Align the cohort durations before comparing results.');
+      }
+      if (unequalFollowUp) addWarning(warnings, 'Cohort branches end at different times. Check entry years and follow-up when interpreting the comparison.');
       const cea = ceaTable(results, settings, options.comparatorId), frontier = efficientFrontier(results);
       if (cea.some((r) => !finite(r.nmb))) fail('Net monetary benefit is not finite. Check costs, effects and willingness to pay.');
       cea.forEach((row) => {
@@ -528,7 +552,7 @@
         row.equivalentTo = results.filter(other => other.id !== row.id && near(other.effect, row.effect) && near(other.cost, row.cost, 1e-8)).map(other => other.id);
       });
       const best = Math.max(...cea.map((r) => r.nmb));
-      return {valid: true, errors, warnings, results, cea, parameters: params, settings, frontier,
+      return {valid: true, errors, warnings, results, cea, parameters: params, settings, frontier, followUp, unequalFollowUp,
         comparatorId: (results.find((r) => r.id === options.comparatorId) || results[0]).id,
         preferred: cea.filter((r) => near(r.nmb, best, 1e-8)).map((r) => r.id)};
     } catch (error) { errors.push(error.message || String(error)); return {valid: false, errors, warnings, results: [], cea: [], parameters: {}}; }
@@ -717,7 +741,7 @@
         comparatorId: comparator.id, targetId: target.id, wtp: base.settings.wtp, uncertainParameters: uncertain.map((p) => p.name)};
     } catch (error) { return {valid: false, errors: [error.message], warnings, draws: [], ceac: [], iterations: 0, completedDraws, seed: activeSeed, invalidDraw}; }
   }
-  global.ModelEngine = {run, oneway, psa, nmbCurve, evaluateExpression, outcomeLabel, outcomeUnit, effectiveMarkovProject,
+  global.ModelEngine = {run, oneway, psa, nmbCurve, evaluateExpression, outcomeLabel, outcomeUnit, effectiveMarkovProject, sharedCohortClock, setCohortClock,
     validate: (project) => { const r = run(project); return {valid: r.valid, errors: r.errors, warnings: r.warnings}; },
     templates: () => global.ModelTemplates ? global.ModelTemplates.all() : [],
     version: '1.3.0', clone};

@@ -4,6 +4,12 @@ Single offline HTML with inline plain JavaScript/CSS/SVG. No external runtime
 dependencies; ExcelJS/PptxGenJS bundles are included. No CDNs, network, eval or
 Function constructor. Namespace APIs on window.
 
+The simple editor shares cycle count and length across strategy-root cohorts with
+the same fixed entry year. A comparison of these arms requires equal end dates.
+Other cohorts keep their own clocks. Excel input workbook format 2 exposes the
+applicable duration settings and reads format 1 as well. A chance child missing
+its probability is an incomplete input. The strategy root retains probability 1.
+
 ## Project JSON schema v1
 
 ```

@@ -1,6 +1,9 @@
 MODELLAB SOURCE PACKAGE
 
-Release 0.11 | 8 December 2026 | Anderson E. Stanciole
+Release 0.12 | 8 December 2026 | Anderson E. Stanciole
+
+Run qa/classroom_12.cjs against the assembled HTML for the shared follow-up,
+schedule, missing-input, chart and export checks introduced in 0.12.
 
 The strategy bar is shared by all three model types in src/app.js. The example
 gallery presents two featured exercises per model type. The hypothetical recovery

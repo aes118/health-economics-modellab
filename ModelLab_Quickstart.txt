@@ -1,5 +1,5 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.11 | Anderson E. Stanciole
+Quickstart | Version 0.12 | Anderson E. Stanciole
 
 OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.
@@ -32,7 +32,9 @@ by the end of the cycle. Each row totals 100%.
 
 DECISION TREE + MARKOV
 Select a Markov cohort in the tree. Edit its states and transitions below
-the diagram. Select another cohort to edit its inputs. The path shows
+the diagram. Cohorts at the start of each strategy share their duration in
+the simple editor. For an event before follow-up, start from the Procedure
+and follow-up example. Select another cohort to edit its inputs. The path shows
 which strategy you are working on.
 
 VIEW RESULTS AND SAVE
@@ -41,6 +43,10 @@ Save model JSON downloads the editable model. Use Open model to reopen it.
 Use Export for Excel workbooks and PowerPoint slides. For advanced inputs,
 including named parameters and formulas, open the full editor from
 model settings.
+
+Choose Varies by cycle to inspect a schedule or change one period. Select
+All cycles only when you want to replace the schedule with one value.
+For the current worked guide, open ModelLab_Student_Guide_v0_12.md.
 
 The version 0.9 student guide includes worked examples and calculation
 checks for all three model types. Its screenshots show the earlier editor.

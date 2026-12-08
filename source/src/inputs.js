@@ -291,8 +291,8 @@
         row('outcomeLabel', 'Custom outcome label', 'For example Expected utility or Cases prevented.', {kind:'text',fallback:'Custom outcome',redraw:true});
         row('outcomeUnit', 'Custom outcome unit', 'The unit in the cost-effectiveness ratio and willingness-to-pay threshold.', {kind:'text',fallback:'outcome unit',redraw:true});
       }
-      row('discountCost', 'Annual cost discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:0});
-      row('discountEffect', 'Annual outcome discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:0});
+      row('discountCost', 'Annual cost discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:''});
+      row('discountEffect', 'Annual outcome discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:''});
       row('wtp', 'Willingness to pay (' + currency(state) + '/' + engine().outcomeUnit(state.project) + ')', currency(state) + ' per ' + engine().outcomeUnit(state.project) + '.', {min:0,fallback:0});
     }
     const horizon = scope.type === 'markov' ? '<p class="mi-time-note">Time horizon: <strong>' + computed(state,{kind:'horizon',scope}) + ' years</strong>. Changing years per cycle leaves transition probabilities unchanged. Enter probabilities for the new interval. Annual costs scale with cycle length.</p>' : '';

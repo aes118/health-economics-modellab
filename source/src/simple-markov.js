@@ -60,7 +60,10 @@
         (state ? ' data-state="'+esc(state)+'"' : '')+
         (from ? ' data-from="'+esc(from)+'" data-to="'+esc(to)+'"' : '');
       const dt = Number(scope().model.settings?.cycleLength ?? 1);
-      return input(raw,{label,percent,env:env(project,cycle,dt),attrs,scale});
+      const scheduled = cycle>0 && ['cost','utility','transition','cycleCost'].includes(kind) && /\b(cycle|t)\b/.test(String(raw));
+      const field=input(raw,{label,percent,env:env(project,cycle,dt),attrs:attrs+(scheduled?' readonly':''),scale});
+      if (!scheduled) return field;
+      return '<span class="scheduled-field">'+field+'<button class="pw-link" type="button" data-sm-schedule="'+esc(raw)+'" aria-label="'+esc('View schedule for '+label)+'">Varies by cycle</button></span>';
     };
     const countField = (name,key,raw) =>
       '<label>'+esc(name)+newField(raw,key,name)+'</label>';
@@ -121,7 +124,10 @@
         '<div class="simple-table-wrap"><table class="simple-table" data-sm-matrix aria-label="Transition probabilities per cycle"><thead><tr><th>From ↓ / To →</th>'+
         states.map(st=>'<th scope="col" data-sm-caption="'+esc(st.id)+'">'+esc(st.name)+'</th>').join('')+'<th>Total</th></tr></thead><tbody>'+
         states.map(st=>matrixRow(st,states,arm,environment)).join('')+'</tbody></table></div>'+
-        '<div class="simple-section-head"><h3>Cohort settings</h3></div><div class="simple-markov-settings">'+
+        '<div class="simple-section-head"><h3>Cohort settings</h3></div>'+
+        (global.ModelEngine.sharedCohortClock(project) && project.strategies.length>1 ?
+          '<p class="help">Changing the number or length of cycles sets the duration for every strategy.</p>' : '')+
+        '<div class="simple-markov-settings">'+
         countField('Number of cycles','cycles',model.settings?.cycles ?? 20)+countField('Cycle length (years)','cycleLength',dt)+
         (options.nodeId?'<label>One-off cohort cost ('+esc(currency)+')'+newField(arm.initialCost ?? 0,'initialCost','One-off cohort cost',{cycle:0})+'</label>':'')+
         '<label>Treatment cost per cycle while alive ('+esc(currency)+')'+newField(arm.cycleCost ?? 0,'cycleCost','Treatment cost per cycle while alive',{scale:dt})+
@@ -174,20 +180,68 @@
         arm[key][st.id]=value;
       } else st[field]=value;
     }
-    function change(e) {
+    function editSchedule(button) {
+      const control=button.previousElementSibling, raw=button.dataset.smSchedule;
+      const {settings}=scope().model, factor=Number(control.dataset.scale);
+      const periods=[];
+      for(let cycle=1;cycle<=settings.cycles;cycle++){
+        let display='';
+        try {display=decimal(global.ModelEngine.evaluateExpression(raw,env(project,cycle,settings.cycleLength))*factor);}
+        catch (_) { /* An invalid period remains available for repair. */ }
+        const last=periods.at(-1);
+        if(last && last.display===display) last.end=cycle;
+        else periods.push({start:cycle,end:cycle,display});
+      }
+      const dialog=document.createElement('dialog');
+      dialog.className='schedule-dialog';dialog.setAttribute('aria-label','Edit cycle schedule');
+      dialog.innerHTML='<form method="dialog"><h2>'+esc(control.getAttribute('aria-label'))+'</h2>'+
+        '<label>Period<select data-period>'+periods.map((p,i)=>'<option value="'+i+'">'+
+          (p.start===p.end?'Cycle '+p.start:'Cycles '+p.start+'–'+p.end)+' · '+esc(p.display||'Incomplete')+
+          '</option>').join('')+'<option value="all">All cycles (replace schedule)</option></select></label>'+
+        '<label>Value<input inputmode="decimal" data-value></label><p data-status role="status"></p>'+
+        '<div class="content-tools"><button type="button" class="btn" data-cancel>Cancel</button>'+
+        '<button class="btn primary" type="submit">Apply value</button></div></form>';
+      document.body.appendChild(dialog);
+      const select=dialog.querySelector('select'), field=dialog.querySelector('input');
+      const choose=()=>{field.value=periods[Number(select.value)]?.display||'';};
+      choose();select.onchange=choose;
+      dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+      dialog.onclose=()=>{dialog.remove();if(button.isConnected)button.focus();};
+      dialog.querySelector('form').onsubmit=event=>{
+        event.preventDefault();
+        field.dataset.scale=String(factor);
+        const value=read(field), period=periods[Number(select.value)];
+        if(value===null || control.dataset.smField==='transition' && (Number(value)<0||Number(value)>1)){
+          dialog.querySelector('[data-status]').textContent=control.dataset.smField==='transition'?'Enter a percentage from 0 to 100.':'Enter a numeric value.';return;
+        }
+        const replacement=period ? 'if((cycle >= '+period.start+') * (cycle <= '+period.end+'), '+value+', '+raw+')' : value;
+        if(period && Number(field.value)===Number(period.display) && period.display!==''){dialog.close();return;}
+        try {
+          global.ModelEngine.evaluateExpression(replacement,env(project,period?.start||1,settings.cycleLength));
+        } catch(error) {
+          dialog.querySelector('[data-status]').textContent=error.message;return;
+        }
+        dialog.close();change({target:control},replacement);draw();
+      };
+      dialog.showModal();
+    }
+    function change(e,replacement) {
       const control = e.target.closest('[data-sm-field]');
       if (!control) return;
       const {smField:key,state,from,to} = control.dataset;
       const next = clone(project);
       const {model,arm} = scope(next);
       const st = model.states.find(item=>item.id===state);
-      const value = key === 'name' ? control.value.trim() : read(control);
+      const scheduled=typeof replacement==='string';
+      const value = scheduled ? replacement : key === 'name' ? control.value.trim() : read(control);
       const original = control.dataset.originalDisplay;
-      if (key !== 'name' && value !== null && original !== '' && Number(original) === Number(control.value.trim())) return;
+      if (!scheduled && key !== 'name' && value !== null && original !== '' && Number(original) === Number(control.value.trim())) return;
       const number = Number(value);
       if (value === null || value === '' || key==='cycles' && (!Number.isInteger(number)||number<1||number>2000) ||
           key==='cycleLength' && number<=0 || ['transition','initial'].includes(key) && (number<0||number>1)) {
+        const rejected=control.value;
         control.value = key==='name' ? st.name : original ?? '';
+        global.SimpleFields.rejected(control,control.getAttribute('aria-label')+': “'+rejected+'” was rejected. Retained '+(control.value||'a blank value')+'.');
         feedback(key==='name'?'Enter a state name.':key==='cycles'?'Enter a whole number of cycles from 1 to 2,000.':
           key==='cycleLength'?'Enter a positive cycle length.':['transition','initial'].includes(key)?'Enter a percentage from 0 to 100.':'Enter a number.');
         return;
@@ -315,7 +369,8 @@
     host.onclick = event => {
       const button=event.target.closest('button');
       if(!button)return;
-      if(button.hasAttribute('data-sm-add'))addState(false);
+      if(button.hasAttribute('data-sm-schedule'))editSchedule(button);
+      else if(button.hasAttribute('data-sm-add'))addState(false);
       else if(button.hasAttribute('data-sm-add-death'))addState(true);
       else if(button.hasAttribute('data-sm-remove'))removeState(button.dataset.smRemove);
     };

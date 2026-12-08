@@ -35,5 +35,8 @@
     return Number.isFinite(number) ? String(Number(number.toPrecision(15))) : null;
   }
 
-  global.SimpleFields = {esc, env, input, read};
+  function rejected(control, message) {
+    control.dispatchEvent(new CustomEvent('model-edit-rejected', {bubbles:true, detail:message}));
+  }
+  global.SimpleFields = {esc, env, input, read, rejected};
 })(typeof window === 'undefined' ? globalThis : window);

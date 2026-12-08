@@ -859,6 +859,16 @@ select[data-scope="node"][data-field="type"] option[value="markov"]{color:var(--
   font-size: .83rem;
 }
 
+#edit-feedback:not(:empty){max-width:1100px;margin:8px auto;padding:0 12px}
+#edit-feedback .notice{margin:0}
+.scheduled-field{display:grid;gap:3px}
+.scheduled-field input[readonly]{background:#edf4f5}
+.scheduled-field button{justify-self:start}
+.schedule-dialog{width:min(420px,92vw);border:1px solid #adc2ca;border-radius:12px;padding:22px;color:#193544}
+.schedule-dialog::backdrop{background:#102a3966}
+.schedule-dialog h2{margin:0 0 14px}
+.schedule-dialog label{display:grid;gap:4px;margin:10px 0}
+
 </style>
 </head>
 <body>
@@ -1179,7 +1189,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const settings = Object.assign({cycles: 20, cycleLength: 1, cohort: 1000, currency: 'USD',
       discountCost: 0, discountEffect: 0, timing: 'end', outcome: 'qalys', wtp: 20000}, project.settings || {});
     if (options.wtp !== undefined) settings.wtp = options.wtp;
-    ['cycles', 'cycleLength', 'cohort', 'discountCost', 'discountEffect', 'wtp'].forEach((k) => settings[k] = number(settings[k], k));
+    const labels = {discountCost:'Annual cost discount', discountEffect:'Annual outcome discount'};
+    ['cycles', 'cycleLength', 'cohort', 'discountCost', 'discountEffect', 'wtp'].forEach((k) => settings[k] = number(settings[k], labels[k] || k));
     if (!Number.isInteger(settings.cycles) || settings.cycles < 1 || settings.cycles > 2000) fail('Cycles must be a whole number from 1 to 2,000.');
     if (settings.cycleLength <= 0) fail('Cycle length must be greater than zero.');
     if (settings.cohort <= 0) fail('Cohort size must be greater than zero.');
@@ -1409,7 +1420,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (leaf && children.length) fail(prefix + ': terminal and Markov nodes cannot have tree children.');
       if (!leaf && !children.length) fail(prefix + ': add at least one branch.');
       if (node.type === 'chance') {
-        const missing = children.find(child => child && typeof child.prob === 'string' && !child.prob.trim());
+        const missing = children.find(child => child && (child.prob == null || String(child.prob).trim()===''));
         if (missing) fail(prefix + ': enter the probability for ' + (missing.name || missing.id) + '. Use 0 for an impossible branch or auto for the remainder.');
       }
       if (node.type === 'markov') {
@@ -1526,6 +1537,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       equivalentIds: equivalents.get(r.id).filter(id => id !== r.id),
       incrementalICER: i ? (r.cost - frontier[i - 1].cost) / (r.effect - frontier[i - 1].effect) : null})), extendedDominated};
   }
+  // Only strategy-root cohorts entering at the same fixed time use a shared clock.
+  function sharedCohortClock(project) {
+    if (project.type !== 'tree' || !project.strategies.length) return false;
+    const roots = project.strategies.map(arm => arm.tree);
+    const start = Number(roots[0]?.time ?? 0);
+    return roots.every(node => node?.type === 'markov' && node.markovModel?.settings &&
+      Number.isFinite(start) && Number(node.time ?? 0) === start);
+  }
+  function setCohortClock(project, values) {
+    for (const settings of [project.settings, ...project.strategies.map(arm => arm.tree.markovModel.settings)]) {
+      Object.assign(settings, values);
+    }
+  }
   function run(project, options = {}) {
     const errors = [], warnings = [];
     try {
@@ -1540,6 +1564,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
       const results = project.strategies.map((strategy) => project.type === 'markov' ? runMarkov(project, strategy, settings, params, warnings) : runTree(project, strategy, settings, params, warnings, options.fixedChoices?.get(strategy.id)));
       if (results.some((r) => !finite(r.cost) || !finite(r.effect))) fail('A model outcome is not finite. Check inputs and horizon.');
+      const followUp = results.flatMap(arm => (arm.embeddedMarkov || [])
+        .filter(branch => branch.probability > 0)
+        .map(branch => ({strategy:arm.name, path:branch.path, entry:branch.startTime,
+          end:branch.startTime + branch.result.trace.at(-1).time})));
+      const unequalFollowUp = followUp.some(branch => !near(branch.end, followUp[0].end, 1e-8));
+      if (unequalFollowUp && sharedCohortClock(project)) {
+        fail('The strategies have unequal follow-up: ' + followUp.map(b => b.strategy + ' ends at year ' +
+          Number(b.end.toPrecision(9))).join(', ') + '. Align the cohort durations before comparing results.');
+      }
+      if (unequalFollowUp) addWarning(warnings, 'Cohort branches end at different times. Check entry years and follow-up when interpreting the comparison.');
       const cea = ceaTable(results, settings, options.comparatorId), frontier = efficientFrontier(results);
       if (cea.some((r) => !finite(r.nmb))) fail('Net monetary benefit is not finite. Check costs, effects and willingness to pay.');
       cea.forEach((row) => {
@@ -1547,7 +1581,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         row.equivalentTo = results.filter(other => other.id !== row.id && near(other.effect, row.effect) && near(other.cost, row.cost, 1e-8)).map(other => other.id);
       });
       const best = Math.max(...cea.map((r) => r.nmb));
-      return {valid: true, errors, warnings, results, cea, parameters: params, settings, frontier,
+      return {valid: true, errors, warnings, results, cea, parameters: params, settings, frontier, followUp, unequalFollowUp,
         comparatorId: (results.find((r) => r.id === options.comparatorId) || results[0]).id,
         preferred: cea.filter((r) => near(r.nmb, best, 1e-8)).map((r) => r.id)};
     } catch (error) { errors.push(error.message || String(error)); return {valid: false, errors, warnings, results: [], cea: [], parameters: {}}; }
@@ -1736,7 +1770,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         comparatorId: comparator.id, targetId: target.id, wtp: base.settings.wtp, uncertainParameters: uncertain.map((p) => p.name)};
     } catch (error) { return {valid: false, errors: [error.message], warnings, draws: [], ceac: [], iterations: 0, completedDraws, seed: activeSeed, invalidDraw}; }
   }
-  global.ModelEngine = {run, oneway, psa, nmbCurve, evaluateExpression, outcomeLabel, outcomeUnit, effectiveMarkovProject,
+  global.ModelEngine = {run, oneway, psa, nmbCurve, evaluateExpression, outcomeLabel, outcomeUnit, effectiveMarkovProject, sharedCohortClock, setCohortClock,
     validate: (project) => { const r = run(project); return {valid: r.valid, errors: r.errors, warnings: r.warnings}; },
     templates: () => global.ModelTemplates ? global.ModelTemplates.all() : [],
     version: '1.3.0', clone};
@@ -2099,8 +2133,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const Y=v=>box.bottom-(Number(v)-yDomain[0])/(yDomain[1]-yDomain[0])*(box.bottom-box.top);
     let html=svgStart(id,title,width,height,description||`${xLabel}; ${yLabel}.`);
     html+=`<defs><clipPath id="${id}-clip"><rect x="${box.left}" y="${box.top}" width="${box.right-box.left}" height="${box.bottom-box.top}"/></clipPath></defs>`;
-    ticks(yDomain[0],yDomain[1]).forEach(v=>{html+=`<line x1="${box.left}" y1="${Y(v)}" x2="${box.right}" y2="${Y(v)}" stroke="${GRID}"/>`+text(box.left-10,Y(v)+4,yFormat(v),'text-anchor="end" fill="'+MUTED+'"');});
-    (xTicks||ticks(xDomain[0],xDomain[1])).forEach(v=>{html+=text(X(v),box.bottom+22,xFormat(v),'text-anchor="middle" fill="'+MUTED+'"');});
+    const yt=ticks(yDomain[0],yDomain[1]), xt=xTicks||ticks(xDomain[0],xDomain[1]);
+    function distinctLabels(values, format) {
+      if (new Set(values.map(v=>format(v))).size===values.length) return format;
+      for (let digits=1;digits<=15;digits++) {
+        const label=v=>num(v,digits);
+        if (new Set(values.map(label)).size===values.length) return label;
+      }
+      return v=>String(v);
+    }
+    yFormat=distinctLabels(yt,yFormat); xFormat=distinctLabels(xt,xFormat);
+    yt.forEach(v=>{html+=`<line x1="${box.left}" y1="${Y(v)}" x2="${box.right}" y2="${Y(v)}" stroke="${GRID}"/>`+text(box.left-10,Y(v)+4,yFormat(v),'text-anchor="end" fill="'+MUTED+'"');});
+    xt.forEach(v=>{html+=text(X(v),box.bottom+22,xFormat(v),'text-anchor="middle" fill="'+MUTED+'"');});
     html+=`<path d="M${box.left},${box.top} V${box.bottom} H${box.right}" fill="none" stroke="#8296a1"/>`;
     html+=text((box.left+box.right)/2,box.bottom+46,xLabel,'text-anchor="middle" font-weight="600"');
     html+=`<text transform="translate(19 ${(box.top+box.bottom)/2}) rotate(-90)" text-anchor="middle" fill="${INK}" font-size="11" font-weight="600">${esc(yLabel)}</text>`;
@@ -2156,7 +2200,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if(lines[i] && joined.length>lineLength)lines.push(word);
       else lines[i]=joined.trim();
     }
-    const titleHeight=42+(lines.length-1)*21;
+    const caption=svg.closest('.patient-chart-grid .chart-card')?.querySelector('.chart-note')?.textContent || '';
+    const titleHeight=42+(lines.length-1)*21+(caption?20:0);
+    if(caption)copy.querySelector('desc').textContent+=' '+caption;
     const group = document.createElementNS(ns,'g');
     group.setAttribute('transform','translate(0 '+titleHeight+')');
     Array.from(copy.children).forEach(child => {
@@ -2174,6 +2220,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       heading.appendChild(tspan);
     });
     copy.appendChild(bg); copy.appendChild(group); copy.appendChild(heading);
+    if(caption){
+      const note=document.createElementNS(ns,'text');
+      note.setAttribute('x','24');note.setAttribute('y',String(titleHeight-10));
+      note.setAttribute('font-size','12');note.setAttribute('fill',MUTED);note.textContent=caption;
+      copy.appendChild(note);
+    }
     copy.setAttribute('height',String(height+titleHeight)); copy.setAttribute('viewBox',`0 0 ${width} ${height+titleHeight}`);
     const stem = title.replace(/[^\p{L}\p{N}_-]+/gu,'_').replace(/^_+|_+$/g,'').slice(0,120) || 'model-chart';
     return {filename:stem+'.svg', text:new XMLSerializer().serializeToString(copy)};
@@ -2549,6 +2601,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const settings = result.settings || project.settings;
     const timeframe = project.type==='markov' ? num(settings.cycles*settings.cycleLength,4)+'-year horizon' : 'Rewards at their specified payoff years';
     html+=`<p class="result-assumptions">${esc(timeframe)} · annual discount rates: ${num(settings.discountCost*100,3)}% for costs and ${num(settings.discountEffect*100,3)}% for outcomes. Values are per initial person.</p>`;
+    if(result.followUp?.length){
+      if(result.unequalFollowUp)html+='<p class="notice" role="status">Cohort branches end at different times. Review follow-up before interpreting the economic comparison.</p>';
+      html+=table('Cohort follow-up',result.followUp,[
+        {key:'strategy',label:'Strategy'},{key:'path',label:'Cohort pathway'},
+        {key:'entry',label:'Entry year',format:v=>num(v,6)},{key:'end',label:'End year',format:v=>num(v,6)}
+      ],{open:result.unequalFollowUp});
+    }
     if(results.length===1){html+=table('Expected outcomes',results,[{key:'name',label:'Model'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,6)}],{open:true,note:'This is a standalone model. Costs and outcomes are per initial person; add an alternative to calculate incremental cost-effectiveness.'});}
     else {
     const winners=result.cea.filter(r=>result.preferred.includes(r.id)).map(r=>r.name);
@@ -3186,8 +3245,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         row('outcomeLabel', 'Custom outcome label', 'For example Expected utility or Cases prevented.', {kind:'text',fallback:'Custom outcome',redraw:true});
         row('outcomeUnit', 'Custom outcome unit', 'The unit in the cost-effectiveness ratio and willingness-to-pay threshold.', {kind:'text',fallback:'outcome unit',redraw:true});
       }
-      row('discountCost', 'Annual cost discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:0});
-      row('discountEffect', 'Annual outcome discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:0});
+      row('discountCost', 'Annual cost discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:''});
+      row('discountEffect', 'Annual outcome discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:''});
       row('wtp', 'Willingness to pay (' + currency(state) + '/' + engine().outcomeUnit(state.project) + ')', currency(state) + ' per ' + engine().outcomeUnit(state.project) + '.', {min:0,fallback:0});
     }
     const horizon = scope.type === 'markov' ? '<p class="mi-time-note">Time horizon: <strong>' + computed(state,{kind:'horizon',scope}) + ' years</strong>. Changing years per cycle leaves transition probabilities unchanged. Enter probabilities for the new interval. Annual costs scale with cycle length.</p>' : '';
@@ -3668,7 +3727,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function costsView(){return inputView('rewards',()=>session.project.type==='tree'?treeCosts():markovCosts());}
   function treeCosts(){const p=session.project,s=current(),all=entries(s.tree),leaves=all.filter(e=>e.node.type==='terminal'),ancestors=all.filter(e=>!['terminal','markov'].includes(e.node.type)),cohorts=all.filter(e=>e.node.type==='markov');return `<h3>Assign costs and outcomes to complete pathways</h3><p class="wz-lead">Keep treatment costs at the start, at individual events, or in the terminal pathway total—but count each cost once.</p>${strategyChooser()}<div class="wz-panel">${field('Upfront strategy cost per person',s.initialCost||'0',attrs('strategy',s.id,'initialCost'),'Paid once before all branches. Leave zero when terminal pathway costs already include this amount.')}</div>${notice('If there are no costs at earlier events or at strategy start, the terminal cost is the complete pathway cost. Otherwise, enter only the additional cost at that outcome; earlier costs are shown below.')}<div class="wz-payoffs">${leaves.map(e=>{const n=e.node,prior=earlierCost(e,s),complete=Number.isFinite(prior)&&Math.abs(prior)<1e-12;return `<section class="wz-payoff-card"><h4>${esc(n.pathway?n.pathway+' · ':'')}${esc(n.name)}</h4><p class="wz-breadcrumb">${esc(e.path)}</p><p class="wz-help" data-wizard-prior="${esc(n.id)}">Earlier discounted costs on this path: <strong>${num(prior,4)}</strong> ${esc(p.settings.currency)} per person.</p><div class="wz-grid">${field('Pathway label (optional)',n.pathway||'',attrs('node',n.id,'pathway'),'For example: A, B or Treatment succeeds')}${field(complete?'Complete pathway cost':'Additional terminal cost',n.cost||'0',attrs('node',n.id,'cost'),complete?'All earlier costs are currently zero.':'Added to earlier costs; do not repeat those costs here.')}${select('Outcome entry',n.payoffMode||'direct',p.settings.outcome==='custom'?(n.payoffMode==='utility'?[['utility','Utility × years — choose direct for a custom outcome',true],['direct','Enter the direct outcome score']]:[['direct','Enter the direct outcome score']]):[['direct','Enter total '+label(p)],['utility','Utility × years']],attrs('node',n.id,'payoffMode'),p.settings.outcome==='custom'&&n.payoffMode==='utility'?'Choose direct entry and enter the intended outcome score. Existing utility and duration are preserved until you make that choice; no conversion is assumed.':'')}${field('Payoff time (years)',n.time||'0',attrs('node',n.id,'time'),'The cost and outcome at this node are discounted at this time.')}${n.payoffMode==='utility'?field('Utility weight',n.utility??'1',attrs('node',n.id,'utility'),'Negative utilities are allowed.')+field('Years of survival',n.years??'1',attrs('node',n.id,'years'),'This duration determines utility × years; it is separate from payoff timing.'):field(label(p)+' at this outcome',n.effect||'0',attrs('node',n.id,'effect'),'A score or total outcome, not probability-weighted. Negative values are allowed.')}</div><p class="wz-payoff-preview" data-wizard-payoff="${esc(n.id)}"></p></section>`;}).join('')}</div>${cohorts.map(e=>`<section class="wz-payoff-card"><h4>${esc(e.path)} · Markov entry</h4>${markovCard(e.node)}<div class="wz-grid three">${field('Additional entry cost',e.node.cost||'0',attrs('node',e.node.id,'cost'),'A one-off amount in addition to all cohort costs.')}${field('Additional entry '+label(p),e.node.effect||'0',attrs('node',e.node.id,'effect'),'A one-off total in addition to the cohort outcomes.')}${field('Cohort entry time (years)',e.node.time||'0',attrs('node',e.node.id,'time'),'Years after the initial decision; cohort rewards are discounted from this time.')}</div></section>`).join('')}${ancestors.length?`<details class="wz-details"><summary>Costs or outcomes at earlier events (${ancestors.length})</summary><p>These existing entries are retained. They are paid once whenever a path reaches the event, before later branch outcomes.</p>${ancestors.map(e=>`<section class="wz-event-cost"><h4>${esc(e.path)}</h4><div class="wz-grid three">${field('Event cost',e.node.cost||'0',attrs('node',e.node.id,'cost'))}${field('Event '+label(p),e.node.effect||'0',attrs('node',e.node.id,'effect'))}${field('Event payoff time (years)',e.node.time||'0',attrs('node',e.node.id,'time'))}</div></section>`).join('')}</details>`:''}${p.settings.outcome==='custom'?notice('These are direct outcome scores. No QALYs or life-years are inferred from the numbers.'):notice('Utility × years is treated as one total discounted at the selected payoff time. Enter either a direct outcome total or a utility weight with its duration.')}${paramPanel()}`;}
   function markovCosts(){const p=session.project,s=current(),from=selectedState();return `<h3>What does each state cost, and how is health valued?</h3><p class="wz-lead">State costs are annual rates. Utilities are quality weights used with time in each living state to calculate QALYs.</p><div class="wz-state-rewards">${p.states.map(st=>`<section class="wz-panel"><h4>${esc(st.name)}${st.death?' · Death':''}</h4><div class="wz-grid">${field('Annual state cost',st.cost,attrs('state',st.id,'cost',st.death?'disabled':''),'Annual recurring care cost.')}${field('State utility',st.utility,attrs('state',st.id,'utility',st.death?'disabled':''),'Negative utilities are permitted; death must be zero.')}</div></section>`).join('')}</div>${strategyChooser()}<section class="wz-panel"><div class="wz-grid">${field('Initial strategy cost per person',s.initialCost||'0',attrs('strategy',s.id,'initialCost'),'One-off cost at time zero.')}${field('Annual treatment / technology cost',s.cycleCost||'0',attrs('strategy',s.id,'cycleCost'),'Paid only while alive; multiplied by cycle length.')}</div></section><details class="wz-details"><summary>Strategy-specific state costs and utilities</summary><p>Leave a field empty to use the shared state value above. Existing overrides remain intact.</p>${p.states.filter(st=>!st.death).map(st=>`<section class="wz-event-cost"><h4>${esc(st.name)}</h4><div class="wz-grid">${field('Annual cost override',s.stateCosts?.[st.id]??'',attrs('costOverride',st.id,'value'),'Shared value: '+st.cost)}${field('Utility override',s.stateUtilities?.[st.id]??'',attrs('utilityOverride',st.id,'value'),'Shared value: '+st.utility)}</div></section>`).join('')}</details><details class="wz-details"><summary>One-off transition-event costs</summary><p>These costs apply only when a transition occurs. They are not annual rates and are not multiplied by cycle length.</p>${select('Starting state for event costs',from.id,p.states.map(st=>[st.id,st.name]),'data-wizard-select="from-state"')}<div class="wz-grid">${p.states.map(to=>field(from.name+' → '+to.name,s.transitionCosts?.[from.id]?.[to.id]??'0',attrs('transitionCost',from.id,to.id))).join('')}</div></details>${paramPanel()}`;}
-  function evaluationView(){const p=session.project,s=p.settings;return `<h3>Choose the time frame and evaluation conventions</h3><p class="wz-lead">These choices affect costs and outcomes. Record why they are suitable for the decision and population.</p><div class="wz-grid">${p.type==='markov'?field('Number of cycles',s.cycles,attrs('settings','','cycles'),'A whole number of repeated periods.','number')+field('Years per cycle',s.cycleLength,attrs('settings','','cycleLength'),'1 = annual; 0.25 = quarterly.','number')+select('State reward timing',s.timing,[['end','End of cycle'],['half','Half-cycle average'],['start','Start of cycle']],attrs('settings','','timing'),'Half-cycle uses the mean of start and end occupancy.') :''}${field('Annual cost discount (%)',Number(s.discountCost)*100,attrs('settings','','discountCost','data-wizard-percent="true"'),'Enter 3 for a 3% annual discount rate.','number')}${field('Annual outcome discount (%)',Number(s.discountEffect)*100,attrs('settings','','discountEffect','data-wizard-percent="true"'),'Separate from the cost discount rate.','number')}${field('Willingness to pay per '+unit(p),s.wtp,attrs('settings','','wtp'),'Used for NMB and decision-node choices.','number')}${field('Starting cohort size',s.cohort,attrs('settings','','cohort'),'Results remain per person; population charts use this count.','number')}</div><div data-wizard-feedback="horizon"></div>${p.type==='markov'?notice('Transition probabilities are per chosen cycle and are not converted when you change cycle length. Annual state/treatment cost rates are multiplied by years per cycle. Cycle rewards and transition-event costs are discounted at cycle end.'):notice('Tree costs and outcomes are discounted at each node’s payoff time. Terminal utility × years is a total at that time, not a stream of annual rewards.'+(isHybrid()?' Each Markov branch has its own cycle count and length, beginning at its entry time. Global discount rates and outcome units are shared.':''))}<div class="wz-grid">${textArea('Assumptions and evidence sources',p.notes,attrs('project','','notes'),'Document population, perspective, cost year, input sources, duration and modelling limitations.')}</div>`;}
+  function evaluationView(){const p=session.project,s=p.settings;return `<h3>Choose the time frame and evaluation conventions</h3><p class="wz-lead">These choices affect costs and outcomes. Record why they are suitable for the decision and population.</p><div class="wz-grid">${p.type==='markov'?field('Number of cycles',s.cycles,attrs('settings','','cycles'),'A whole number of repeated periods.','number')+field('Years per cycle',s.cycleLength,attrs('settings','','cycleLength'),'1 = annual; 0.25 = quarterly.','number')+select('State reward timing',s.timing,[['end','End of cycle'],['half','Half-cycle average'],['start','Start of cycle']],attrs('settings','','timing'),'Half-cycle uses the mean of start and end occupancy.') :''}${field('Annual cost discount (%)',s.discountCost==null||s.discountCost===''?'':Number(s.discountCost)*100,attrs('settings','','discountCost','data-wizard-percent="true"'),'Enter 3 for a 3% annual discount rate.','number')}${field('Annual outcome discount (%)',s.discountEffect==null||s.discountEffect===''?'':Number(s.discountEffect)*100,attrs('settings','','discountEffect','data-wizard-percent="true"'),'Separate from the cost discount rate.','number')}${field('Willingness to pay per '+unit(p),s.wtp,attrs('settings','','wtp'),'Used for NMB and decision-node choices.','number')}${field('Starting cohort size',s.cohort,attrs('settings','','cohort'),'Results remain per person; population charts use this count.','number')}</div><div data-wizard-feedback="horizon"></div>${p.type==='markov'?notice('Transition probabilities are per chosen cycle and are not converted when you change cycle length. Annual state/treatment cost rates are multiplied by years per cycle. Cycle rewards and transition-event costs are discounted at cycle end.'):notice('Tree costs and outcomes are discounted at each node’s payoff time. Terminal utility × years is a total at that time, not a stream of annual rewards.'+(isHybrid()?' Each Markov branch has its own cycle count and length, beginning at its entry time. Global discount rates and outcome units are shared.':''))}<div class="wz-grid">${textArea('Assumptions and evidence sources',p.notes,attrs('project','','notes'),'Document population, perspective, cost year, input sources, duration and modelling limitations.')}</div>`;}
   function reviewView(){const p=session.project,r=engine().run(p,{comparatorId:p.analysis?.comparatorId});session.review=r;return `<h3>Review the model before applying it</h3><p class="wz-lead">The wizard has kept a separate draft. Apply it to continue in the direct editor, or apply and run to see every graph and table.</p>${r.valid?notice('Validation passed. Probabilities, costs and outcomes can be evaluated for this model.','success'):notice('Some inputs still need attention. Go back to the relevant step before applying the model.','error')}${r.errors?.length?`<ul class="wz-error-list">${r.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:''}<div class="wz-summary-grid"><div><small>Model</small><strong>${esc(p.name)}</strong></div><div><small>Structure</small><strong>${p.type==='tree'?(isHybrid()?'Decision tree + Markov':'Decision tree'):'Markov cohort'}</strong></div><div><small>Strategies</small><strong>${p.strategies.length}</strong></div><div><small>Outcome</small><strong>${esc(label(p))}</strong></div>${p.type==='markov'?`<div><small>Time horizon</small><strong>${num(Number(p.settings.cycles)*Number(p.settings.cycleLength),3)} years</strong></div><div><small>Health states</small><strong>${p.states.length}</strong></div>`:`<div><small>Terminal pathways</small><strong>${p.strategies.reduce((sum,s)=>sum+entries(s.tree).filter(e=>e.node.type==='terminal').length,0)}</strong></div>`}</div>${p.type==='tree'?symbolLegend():''}<div id="wizard-review-diagram" class="wz-review-diagram"></div>${r.valid?`<div class="wz-table-scroll"><table class="wz-table"><caption>Expected results per initial person</caption><thead><tr><th>Strategy</th><th>Cost (${esc(p.settings.currency)})</th><th>${esc(label(p))}</th></tr></thead><tbody>${r.results.map(s=>`<tr><th scope="row">${esc(s.name)}</th><td>${num(s.cost,6)}</td><td>${num(s.effect,8)}</td></tr>`).join('')}</tbody></table></div>${p.type==='tree'?r.results.map(s=>`<details class="wz-details"><summary>${esc(s.name)} — pathway calculations</summary><div class="wz-table-scroll"><table class="wz-table"><thead><tr><th>Pathway</th><th>Joint probability</th><th>Path cost</th><th>Expected cost</th><th>Path outcome</th><th>Expected outcome</th></tr></thead><tbody>${s.paths.map(path=>`<tr><th scope="row" title="${esc(path.path)}">${esc(path.pathway||path.label||path.path)}</th><td>${num(path.probability,8)}</td><td>${num(path.cost,6)}</td><td>${num(path.expectedCost??path.probability*path.cost,6)}</td><td>${num(path.effect,6)}</td><td>${num(path.expectedEffect??path.probability*path.effect,8)}</td></tr>`).join('')}</tbody></table></div></details>`).join(''):''}`:''}${r.warnings?.length?`<details class="wz-details"><summary>Modelling notes (${r.warnings.length})</summary><ul>${r.warnings.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></details>`:''}<p class="wz-help">Inputs and formulas stay editable after completion. The wizard does not replace source evidence or a model’s structural assumptions.</p>`;}
   function stepView(){return [questionView,structureView,probabilitiesView,costsView,evaluationView,reviewView][session.step]();}
   function errorHTML(){return session.errors.length?`<div class="wz-errors" role="alert"><strong>Please review these inputs</strong><ul>${session.errors.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:'';}
@@ -3784,12 +3843,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 (function (global) {
   'use strict';
   global.ModelLabLegal = Object.freeze({
-  "version": "0.11",
+  "version": "0.12",
   "creator": "Anderson E. Stanciole",
   "year": 2026,
   "appName": "Health Economics ModelLab",
-  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.11) [Computer software].",
-  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.11), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
+  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.12) [Computer software].",
+  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.12), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
   "purpose": "Developed by Anderson E. Stanciole for academic teaching and student projects in health economics. Students and other users are encouraged to continue using, adapting and sharing ModelLab beyond the course.",
   "permissions": "You may use, modify and share the tool for academic, research, professional and commercial purposes under the licences below. Its educational purpose does not limit these permissions.",
   "disclaimer": [
@@ -3819,7 +3878,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 /* Offline Office exports. Vendor licences are retained in vendor/THIRD-PARTY-LICENCES.txt. */
 (function (global) {
   'use strict';
-  const FORMAT='MODELLAB_INPUT_WORKBOOK', FORMAT_VERSION=1;
+  const FORMAT='MODELLAB_INPUT_WORKBOOK', FORMAT_VERSION=2;
   const C={ink:'19364A',teal:'147D8D',blue:'1763A6',muted:'647B89',line:'D9E5EC',pale:'EDF6F8',edit:'EAF3FC',white:'FFFFFF'};
   const PALETTE=['147D8D','D78A3A','6378BA','7C9963','A26891','4F9DA6','B05A55','83754A'];
   const BAD=new Set(['__proto__','prototype','constructor']);
@@ -3837,7 +3896,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function parsePointer(value){return value.slice(1).split('/').map(x=>x.replace(/~1/g,'/').replace(/~0/g,'~'));}
   function readPointer(obj,path){return parsePointer(path).reduce((o,k)=>o==null?undefined:o[k],obj);}
   function setPointer(obj,path,value,remove=false){const keys=parsePointer(path);let p=obj;for(let i=0;i<keys.length-1;i++){const k=keys[i];if(BAD.has(k))throw new Error('Unsupported workbook input key.');if(!own(p,k))p[k]={};p=p[k];}const last=keys.at(-1);if(BAD.has(last))throw new Error('Unsupported workbook input key.');if(remove)delete p[last];else p[last]=value;}
-  function inspectObject(obj){let count=0;function walk(x,depth){if(depth>150||++count>200000)throw new Error('The workbook model is too large or deeply nested.');if(x&&typeof x==='object')for(const k of Object.keys(x)){if(BAD.has(k))throw new Error('The workbook contains a reserved object field.');walk(x[k],depth+1);}}walk(obj,0);}
+  function inspectObject(obj){let count=0;function walk(x,depth){if(depth>340||++count>200000)throw new Error('The workbook model is too large or deeply nested.');if(x&&typeof x==='object')for(const k of Object.keys(x)){if(BAD.has(k))throw new Error('The workbook contains a reserved object field.');walk(x[k],depth+1);}}walk(obj,0);}
   function checked(project){inspectObject(project);const r=engine().run(project);if(!r.valid)throw new Error('Correct the model before exporting: '+r.errors.slice(0,5).join(' '));return r;}
   function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16).padStart(8,'0');}
   function base64Encode(s){if(typeof global.btoa==='function'){const bytes=new TextEncoder().encode(s);let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));return global.btoa(str);}if(typeof Buffer!=='undefined')return Buffer.from(s,'utf8').toString('base64');throw new Error('This browser cannot encode model metadata.');}
@@ -3848,11 +3907,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function bodyRow(row,index){row.eachCell({includeEmpty:true},cell=>{cell.font={name:'Aptos',size:10,color:{argb:C.ink}};cell.alignment={vertical:'top',wrapText:true};cell.border={bottom:{style:'hair',color:{argb:C.line}}};if(index%2===0)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'F4F8FA'}};if(typeof cell.value==='number')cell.numFmt='#,##0.000000';});row.height=31;}
   function textSheet(w,name,title,lines){const ws=w.addWorksheet(name);configure(ws,[28,110]);titleRows(ws,title,'ModelLab '+version()+' · '+new Date().toISOString().slice(0,10),['Topic','Information']);lines.forEach(([a,b],i)=>{const r=ws.addRow([a,b]);bodyRow(r,i);r.height=Math.max(30,Math.min(125,Math.ceil(String(b).length/110)*16+10));});return ws;}
   function modelContexts(project){const list=[];function model(p,parts,label,nested){list.push({project:p,parts,label,nested});function node(n,path,sname){if(n.type==='markov'&&n.markovModel)model(n.markovModel,path.concat('markovModel'),sname+' / '+(n.name||n.id),true);(n.children||[]).forEach((c,i)=>node(c,path.concat('children',i),sname));}(p.strategies||[]).forEach((s,i)=>{if(s.tree)node(s.tree,parts.concat('strategies',i,'tree'),label+' / '+s.name);});}model(project,[],'Whole model',false);return list;}
-  function inputSpecs(project){const out=[];function add(sheet,parts,context,item,label,value,kind='expression',units='',note='',options){if(typeof value==='string'&&value.length>30000)return;out.push({key:pointer(parts),sheet,context,item,label,value,kind,units,note:String(note||'').slice(0,5000),options});}
+  function inputSpecs(project,version=FORMAT_VERSION){
+    const shared=engine().sharedCohortClock(project);
+    const clock=shared && project.strategies[0].tree.markovModel.settings;
+    const out=[];function add(sheet,parts,context,item,label,value,kind='expression',units='',note='',options){if(typeof value==='string'&&value.length>30000)return;out.push({key:pointer(parts),sheet,context,item,label,value,kind,units,note:String(note||'').slice(0,5000),options});}
     for(const ctx of modelContexts(project)){const p=ctx.project,b=ctx.parts,l=ctx.label;
       for(const k of ['name','description','notes','provenance'])if(own(p,k))add('Model notes',b.concat(k),l,'Model',k[0].toUpperCase()+k.slice(1),p[k],'text','','Long source descriptions are retained in the saved model.');
       const settingLabels={cycles:'Number of cycles',cycleLength:'Years per cycle',cohort:'Starting cohort',discountCost:'Annual cost discount',discountEffect:'Annual outcome discount',wtp:'Willingness to pay',currency:'Currency / cost unit',outcome:'Outcome measure',outcomeLabel:'Custom outcome label',outcomeUnit:'Custom outcome unit',timing:'State reward timing'};
-      for(const [k,v] of Object.entries(p.settings||{})){if(ctx.nested&&!['cycles','cycleLength','timing'].includes(k))continue;if(!own(settingLabels,k))continue;const kind=typeof v==='number'?'number':'text';const options=k==='timing'?['start','end','half']:k==='outcome'?['qalys','lifeYears',...(p.type==='tree'?['custom']:[])]:undefined;add('Settings',b.concat('settings',k),l,'Evaluation',settingLabels[k],v,kind,k.startsWith('discount')?'Decimal rate (0.03 = 3%)':k==='cycleLength'?'Years':k==='wtp'?(p.settings.currency||project.settings.currency)+' per '+oneUnit(project):'',ctx.nested?'Branch cycle settings; other evaluation settings are inherited from the outer tree.':'',options);}
+      for(const [k,stored] of Object.entries(p.settings||{})){
+        const duration=k==='cycles'||k==='cycleLength';
+        if(version>=2 && duration && (shared && ctx.nested || !ctx.nested && p.type==='tree' && !shared && k==='cycles'))continue;
+        if(version>=2 && !ctx.nested && p.type==='tree' && k==='timing')continue;
+        const v=version>=2 && shared && !ctx.nested && duration ? clock[k] : stored;
+        if(ctx.nested&&!['cycles','cycleLength','timing'].includes(k))continue;if(!own(settingLabels,k))continue;const kind=typeof v==='number'?'number':'text';const options=k==='timing'?['start','end','half']:k==='outcome'?['qalys','lifeYears',...(p.type==='tree'?['custom']:[])]:undefined;add('Settings',b.concat('settings',k),l,'Evaluation',version>=2 && !ctx.nested && !shared && p.type==='tree' && k==='cycleLength' ? 'Time unit for tree expressions (dt)' : settingLabels[k],v,kind,k.startsWith('discount')?'Decimal rate (0.03 = 3%)':k==='cycleLength'?'Years':k==='wtp'?(p.settings.currency||project.settings.currency)+' per '+oneUnit(project):'',ctx.nested?'Branch cycle settings; other evaluation settings are inherited from the outer tree.':version>=2 && shared && duration?'Shared by all strategy-root cohorts.':version>=2 && p.type==='tree' && k==='cycleLength'?'Tree expression interval only. Change cohort follow-up in the branch rows.':'',options);}
       (p.parameters||[]).forEach((q,i)=>{for(const [k,label] of [['value','Base value'],['low','One-way / uniform lower bound'],['high','One-way / uniform upper bound'],['distribution','PSA distribution'],['sd','PSA standard deviation'],['notes','Source / assumption']])if(own(q,k))add('Parameters',b.concat('parameters',i,k),l,q.name,label,q[k],k==='value'?'number':['low','high','sd'].includes(k)?'optionalNumber':'text','',q.notes,k==='distribution'?['fixed','uniform','beta','gamma','lognormal']:undefined);});
       (p.states||[]).forEach((s,i)=>{for(const [k,label] of [['name','State name'],['initial','Initial proportion'],['cost','Annual state cost'],['utility','State utility'],['death','Absorbing death state']])if(own(s,k))add('States',b.concat('states',i,k),l,s.name||s.id,label,s[k],k==='name'?'text':k==='death'?'boolean':'expression',k==='cost'?(project.settings.currency||'Cost units')+' per year':k==='initial'?'Proportion':'');});
       (p.strategies||[]).forEach((s,i)=>{const sp=b.concat('strategies',i);for(const [k,label] of [['name','Strategy name'],['initialCost','One-off initial cost'],['cycleCost','Annual technology cost']])if(own(s,k))add('Strategies',sp.concat(k),l,s.name,label,s[k],k==='name'?'text':'expression',k==='initialCost'?project.settings.currency:k==='cycleCost'?project.settings.currency+' per year':'');
@@ -3876,7 +3943,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       ['Numbers and expressions','Numbers remain numbers. ModelLab expressions such as p_ab * rr and auto are text. Excel formulas are not supported on import: paste their calculated values before importing.'],
       ['Shared parameters','Change the Base value on the Parameters sheet to update every use of a named parameter. Replacing its name in a transition or payoff cell with a number changes only that input and breaks the link.'],
       ['Discounts and probabilities','Enter decimal rates: 0.03 means 3%. Transition probabilities apply to the selected cycle length; changing cycle length does not convert them.'],
-      ['Markov branches','Nested Markov cycle settings appear under the branch name. Shared outcome, discounting, cost units, cohort size and global parameters are controlled by the outer decision tree.'],
+      ['Markov branches','Strategy-root cohorts entering together use the whole-model duration. Other cohort durations appear under the branch name. Shared outcome, discounting, cost units, cohort size and global parameters are controlled by the outer decision tree.'],
       ['Validation','Import checks all model inputs before any current project is replaced. A missing or duplicated input row, changed read-only label, invalid probability, or formula cell stops import with a specific message.'],
       ['Results','This is an input exchange workbook. It does not calculate ModelLab results within Excel. Import it into ModelLab and run the model; use Export → Results & cycle tables for all cycle tables.'],
       ['Preserved content','Unexposed advanced settings and notes longer than 30,000 characters remain in the internal model and are preserved unchanged. Original model IDs stay stable.'],
@@ -3892,11 +3959,30 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function preflightZip(data){const a=data instanceof Uint8Array?data:new Uint8Array(data);if(a.length>30*1024*1024)throw new Error('Excel imports are limited to 30 MB. Use a ModelLab input workbook.');const dv=new DataView(a.buffer,a.byteOffset,a.byteLength);let end=-1;for(let i=a.length-22;i>=Math.max(0,a.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50){end=i;break;}if(end<0)throw new Error('Choose an .xlsx workbook, not a CSV, old .xls, or renamed file.');if(dv.getUint16(end+4,true)||dv.getUint16(end+6,true))throw new Error('Split ZIP workbooks are not supported.');const count=dv.getUint16(end+10,true),size=dv.getUint32(end+12,true),start=dv.getUint32(end+16,true);if(count>2500||count===65535||start+size>end)throw new Error('This workbook is too complex for ModelLab import.');let pos=start,total=0;for(let i=0;i<count;i++){if(pos+46>a.length||dv.getUint32(pos,true)!==0x02014b50)throw new Error('The workbook ZIP directory is invalid.');const flags=dv.getUint16(pos+8,true),uncompressed=dv.getUint32(pos+24,true),n=dv.getUint16(pos+28,true),e=dv.getUint16(pos+30,true),c=dv.getUint16(pos+32,true);if(flags&1)throw new Error('Password-protected workbooks are not supported.');total+=uncompressed;if(total>100*1024*1024)throw new Error('Expanded workbook size exceeds the 100 MB import limit.');const name=String.fromCharCode(...a.subarray(pos+46,pos+46+n));if(/vbaProject\.bin/i.test(name))throw new Error('Macro-enabled workbooks are not supported. Save a plain .xlsx input workbook.');pos+=46+n+e+c;}return a;}
   function scalar(cell,where){const v=cell?.value;if(v==null)return '';if(typeof v==='string'||typeof v==='boolean'||finite(v))return v;if(v&&typeof v==='object'&&(own(v,'formula')||own(v,'sharedFormula')))throw new Error(where+': Excel formulas are not imported. Paste the calculated value, or enter a ModelLab expression as plain text.');throw new Error(where+': use a plain number, text, or TRUE/FALSE value.');}
   function convertInput(value,s,where){if(s.kind==='optionalNumber'&&(value===''||value==null))return '';if(s.kind==='optionalExpression'&&(value===''||value==null))return undefined;if(s.kind==='number'||s.kind==='optionalNumber'){const n=typeof value==='number'?value:typeof value==='string'&&value.trim()!==''?Number(value):NaN;if(!Number.isFinite(n))throw new Error(where+': enter a finite numeric value.');return n;}if(s.kind==='boolean'){if(typeof value==='boolean')return value;if(String(value).toLowerCase()==='true')return true;if(String(value).toLowerCase()==='false')return false;throw new Error(where+': enter TRUE or FALSE.');}if(s.options&&!s.options.includes(String(value)))throw new Error(where+': choose '+s.options.join(', ')+'.');if(s.kind==='expression'||s.kind==='optionalExpression'){if(value==='')throw new Error(where+': enter a value or a ModelLab expression.');if(typeof value==='boolean')throw new Error(where+': enter a number or expression, not TRUE/FALSE.');return typeof s.value==='number'?value:String(value);}return String(value);}
-  async function importParametersWorkbook(data){const bytes=preflightZip(data),w=workbook('Import');try{await w.xlsx.load(bytes);}catch(e){throw new Error('The Excel workbook could not be read: '+e.message);}const meta=w.getWorksheet('_ModelLab');if(!meta||scalar(meta.getCell('A1'),'Metadata')!==FORMAT||scalar(meta.getCell('B1'),'Metadata')!==FORMAT_VERSION)throw new Error('This is not a ModelLab editable-input workbook. Export model inputs from ModelLab first.');if(meta.rowCount>500)throw new Error('Workbook metadata exceeds the supported size.');let encoded='';for(let row=8;row<=meta.rowCount;row++){if(scalar(meta.getCell(row,1),'Metadata')!==row-7)throw new Error('Model metadata chunks are missing or reordered.');encoded+=String(scalar(meta.getCell(row,2),'Metadata'));}if(encoded.length!==scalar(meta.getCell('B4'),'Metadata'))throw new Error('The internal model metadata was changed or truncated.');let payload,p;try{payload=base64Decode(encoded);if(payload.length>8000000)throw new Error('too large');p=JSON.parse(payload);}catch(_){throw new Error('The internal model metadata is not readable. Export a fresh workbook.');}if(hash(payload)!==scalar(meta.getCell('B2'),'Metadata'))throw new Error('The internal model metadata was edited. Export a fresh workbook.');inspectObject(p);const specs=inputSpecs(p);if(specSignature(specs)!==scalar(meta.getCell('B3'),'Metadata')||specs.length!==scalar(meta.getCell('B5'),'Metadata'))throw new Error('The workbook input schema does not match its saved model.');const expected=new Map(specs.map(s=>[s.key,s])),seen=new Set(),changes=[];const required=new Set(specs.map(s=>s.sheet));
-    for(const name of required){const ws=w.getWorksheet(name);if(!ws)throw new Error('Required input sheet is missing: '+name+'.');if(ws.rowCount>100010)throw new Error(name+' contains too many rows.');if(scalar(ws.getCell('E4'),name+' header')!=='Value — edit')throw new Error(name+': keep the original columns and edit only Value cells.');for(let row=5;row<=ws.rowCount;row++){const key=scalar(ws.getCell(row,1),name+' row '+row);if(key===''&&[2,3,4,5,6,7].every(col=>ws.getCell(row,col).value==null))continue;const s=expected.get(key),where=name+' row '+row;if(!s||s.sheet!==name)throw new Error(where+': the input key was changed or this row is not part of the original model.');if(seen.has(key))throw new Error(where+': duplicate input row. Keep each input once.');seen.add(key);for(const [col,v] of [[2,s.context],[3,s.item],[4,s.label],[6,s.units],[7,s.note]])if(String(scalar(ws.getCell(row,col),where))!==String(v||''))throw new Error(where+': a read-only label was edited. Change only the blue Value cell.');const v=scalar(ws.getCell(row,5),where+' '+s.label),initial=displayInput(s);if(sameWorksheetValue(v,initial))continue;const value=convertInput(v,s,where+' '+s.label);if(JSON.stringify(value)===JSON.stringify(s.value))continue;setPointer(p,key,value,value===undefined);changes.push({sheet:name,label:s.context+' / '+s.item+' / '+s.label,oldValue:s.value??'',newValue:value??''});}}
-    if(seen.size!==expected.size){const missing=specs.find(s=>!seen.has(s.key));throw new Error('An input row is missing: '+missing.sheet+' — '+missing.item+' / '+missing.label+'.');}const r=engine().run(p);if(!r.valid)throw new Error('Imported inputs are invalid; the current model has not changed. '+r.errors.slice(0,8).join(' '));return {project:p,changes,warnings:r.warnings||[]};
+  async function importParametersWorkbook(data){const bytes=preflightZip(data),w=workbook('Import');try{await w.xlsx.load(bytes);}catch(e){throw new Error('The Excel workbook could not be read: '+e.message);}const meta=w.getWorksheet('_ModelLab');if(!meta||scalar(meta.getCell('A1'),'Metadata')!==FORMAT||![1,FORMAT_VERSION].includes(scalar(meta.getCell('B1'),'Metadata')))throw new Error('This is not a ModelLab editable-input workbook. Export model inputs from ModelLab first.');if(meta.rowCount>500)throw new Error('Workbook metadata exceeds the supported size.');let encoded='';for(let row=8;row<=meta.rowCount;row++){if(scalar(meta.getCell(row,1),'Metadata')!==row-7)throw new Error('Model metadata chunks are missing or reordered.');encoded+=String(scalar(meta.getCell(row,2),'Metadata'));}if(encoded.length!==scalar(meta.getCell('B4'),'Metadata'))throw new Error('The internal model metadata was changed or truncated.');let payload,p;try{payload=base64Decode(encoded);if(payload.length>8000000)throw new Error('too large');p=JSON.parse(payload);}catch(_){throw new Error('The internal model metadata is not readable. Export a fresh workbook.');}if(hash(payload)!==scalar(meta.getCell('B2'),'Metadata'))throw new Error('The internal model metadata was edited. Export a fresh workbook.');inspectObject(p);const version=scalar(meta.getCell('B1'),'Metadata'), specs=inputSpecs(p,version);if(specSignature(specs)!==scalar(meta.getCell('B3'),'Metadata')||specs.length!==scalar(meta.getCell('B5'),'Metadata'))throw new Error('The workbook input schema does not match its saved model.');const expected=new Map(specs.map(s=>[s.key,s])),seen=new Set(),changes=[],durationEdits=[];const required=new Set(specs.map(s=>s.sheet));
+    for(const name of required){const ws=w.getWorksheet(name);if(!ws)throw new Error('Required input sheet is missing: '+name+'.');if(ws.rowCount>100010)throw new Error(name+' contains too many rows.');if(scalar(ws.getCell('E4'),name+' header')!=='Value — edit')throw new Error(name+': keep the original columns and edit only Value cells.');for(let row=5;row<=ws.rowCount;row++){const key=scalar(ws.getCell(row,1),name+' row '+row);if(key===''&&[2,3,4,5,6,7].every(col=>ws.getCell(row,col).value==null))continue;const s=expected.get(key),where=name+' row '+row;if(!s||s.sheet!==name)throw new Error(where+': the input key was changed or this row is not part of the original model.');if(seen.has(key))throw new Error(where+': duplicate input row. Keep each input once.');seen.add(key);for(const [col,v] of [[2,s.context],[3,s.item],[4,s.label],[6,s.units],[7,s.note]])if(String(scalar(ws.getCell(row,col),where))!==String(v||''))throw new Error(where+': a read-only label was edited. Change only the blue Value cell.');const v=scalar(ws.getCell(row,5),where+' '+s.label),initial=displayInput(s);if(sameWorksheetValue(v,initial))continue;const value=convertInput(v,s,where+' '+s.label);if(JSON.stringify(value)===JSON.stringify(s.value))continue;setPointer(p,key,value,value===undefined);
+        if(s.sheet==='Settings' && /\/settings\/(cycles|cycleLength)$/.test(key))durationEdits.push({key,value});
+        changes.push({sheet:name,label:s.context+' / '+s.item+' / '+s.label,oldValue:s.value??'',newValue:value??''});}}
+    if(seen.size!==expected.size){const missing=specs.find(s=>!seen.has(s.key));throw new Error('An input row is missing: '+missing.sheet+' — '+missing.item+' / '+missing.label+'.');}
+    if(p.type==='tree'){
+      for(const {key,value} of durationEdits.filter(x=>/^\/settings\//.test(x.key))){
+        const setting=key.split('/').at(-1);
+        if(engine().sharedCohortClock(p)){
+          if(durationEdits.some(x=>x.key!==key && x.key.endsWith(key) && x.value!==value))
+            throw new Error('Conflicting whole-model and branch durations. Use the same follow-up for strategy-root cohorts.');
+          engine().setCohortClock(p,{[setting]:value});
+        }else if(version===1 && modelContexts(p).some(c=>c.nested)){
+          throw new Error('Change cohort duration in the individual branch Settings rows. The whole-model duration does not control these nested cohorts.');
+        }
+      }
+    }
+    const r=engine().run(p);if(!r.valid)throw new Error('Imported inputs are invalid; the current model has not changed. '+r.errors.slice(0,8).join(' '));return {project:p,changes,warnings:r.warnings||[]};
   }
-  function contexts(project,result){const list=[];for(const r of result.results||[]){if(r.trace?.length)list.push({strategyId:r.id,strategyName:r.name,nodeId:'',nodeName:'',probability:1,startTime:0,model:project,result:r});for(const e of r.embeddedMarkov||[])list.push({strategyId:r.id,strategyName:r.name,nodeId:e.nodeId,nodeName:e.nodeName,probability:e.probability,startTime:e.startTime||0,model:e.model,result:e.result,path:e.path});}return list;}
+  function branchTitle(context){
+    if(!context.nodeId || context.directRoot)return context.strategyName;
+    return context.strategyName+' / '+context.nodeName;
+  }
+  function contexts(project,result){const list=[];for(const r of result.results||[]){if(r.trace?.length)list.push({strategyId:r.id,strategyName:r.name,nodeId:'',nodeName:'',probability:1,startTime:0,model:project,result:r});for(const e of r.embeddedMarkov||[])list.push({strategyId:r.id,strategyName:r.name,nodeId:e.nodeId,nodeName:e.nodeName,directRoot:project.strategies.find(s=>s.id===r.id)?.tree?.id===e.nodeId,probability:e.probability,startTime:e.startTime||0,model:e.model,result:e.result,path:e.path});}return list;}
   function rowsTable(w, name, title, rows, note, formats = {}) {
     if (!rows.length) return;
     const keys = [...new Set(rows.flatMap(Object.keys))];
@@ -3974,6 +4060,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         ['Compare strategies','CEA gives increments against the comparator. Frontier compares neighbouring efficient strategies.']);
       if (threshold === 0) compare.push(['Zero threshold','At zero willingness to pay, cost alone determines the NMB ranking.']);
     }
+    if (result.unequalFollowUp) compare.push(['Review follow-up','Cohort branches end at different times. See the entry and end years on the Branches sheet.']);
     if (cs.length) compare.push(['Follow a cohort','Branches gives expected entrants. Cohort by cycle gives state membership. Cycle rewards starts at cycle 0 with the one-off initial cost.']);
     if (project.type === 'tree') compare.push(['Check a strategy total','Within each strategy, sum the weighted contributions in Pathway contributions. The joint probabilities of its evaluated paths sum to one.']);
     if (cs.some(c=>c.nodeId)) compare.push(['Reconcile the combined model','Branch reconciliation separates weighted Markov contributions from tree rewards and shows their total.']);
@@ -3991,7 +4078,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       ['Sequential change in '+label]:r.deltaEffect, ['Sequential ICER ('+currency+'/'+oneUnit(project)+')']:r.icer
     })),'Start with the least effective efficient strategy. Each subsequent ICER uses the previous efficient strategy. Excluded and equivalent points are listed below the frontier.');
     }else rowsTable(w,'Cohort totals','Standalone cohort totals',result.results.map(r=>({'Cohort ID':r.id,Cohort:r.name,['Cost ('+currency+')']:r.cost,[label]:r.effect})),'Expected discounted totals per starting person. A second strategy is required for incremental cost-effectiveness.');
-    const branches=[],cohort=[],rewards=[],details=[];let rows=0;for(const c of cs){const m=c.model,r=c.result,p=Number(c.probability),start=Number(c.startTime),dc=Math.pow(1+Number(project.settings.discountCost),-start),de=Math.pow(1+Number(project.settings.discountEffect),-start),cohortSize=Number(project.settings.cohort)*p,base={'Strategy ID':c.strategyId,Strategy:c.strategyName,'Markov node ID':c.nodeId,'Markov node':c.nodeName||'Standalone cohort','Reach probability':p,'Entry year':start};branches.push({...base,Cycles:m.settings.cycles,'Years per cycle':m.settings.cycleLength,'Reward timing':m.settings.timing,'Entrants from original cohort':cohortSize,['Conditional cost ('+currency+', entry PV)']:r.cost,['Conditional '+label+' (entry PV)']:r.effect,['Weighted Markov cost ('+currency+', time-0 PV)']:p*r.cost*dc,['Weighted Markov '+label+' (time-0 PV)']:p*r.effect*de});
+    const branches=[],cohort=[],rewards=[],details=[];let rows=0;for(const c of cs){const m=c.model,r=c.result,p=Number(c.probability),start=Number(c.startTime),dc=Math.pow(1+Number(project.settings.discountCost),-start),de=Math.pow(1+Number(project.settings.discountEffect),-start),cohortSize=Number(project.settings.cohort)*p,base={'Strategy ID':c.strategyId,Strategy:c.strategyName,'Markov node ID':c.nodeId,'Markov node':c.nodeName||'Standalone cohort','Reach probability':p,'Entry year':start};branches.push({...base,'End year':start+m.settings.cycles*m.settings.cycleLength,Cycles:m.settings.cycles,'Years per cycle':m.settings.cycleLength,'Reward timing':m.settings.timing,'Entrants from original cohort':cohortSize,['Conditional cost ('+currency+', entry PV)']:r.cost,['Conditional '+label+' (entry PV)']:r.effect,['Weighted Markov cost ('+currency+', time-0 PV)']:p*r.cost*dc,['Weighted Markov '+label+' (time-0 PV)']:p*r.effect*de});
       for(const t of r.trace||[]){for(const s of m.states||[]){cohort.push({...base,Cycle:t.cycle,'Years since entry':t.time,'Calendar year':start+t.time,'State ID':s.id,State:s.name,'State proportion among entrants':t.states[s.id],'State proportion of original cohort':p*t.states[s.id],'State count in original cohort':cohortSize*t.states[s.id],'Alive proportion among entrants':t.alive});if(++rows>500000)throw new Error('The detailed results exceed 500,000 Excel rows. Export a smaller model or horizon.');}}
       const initial={cycle:0,time:0,cost:r.initialCost||0,effect:0,cumulativeCost:r.initialCost||0,cumulativeEffect:0,lifeYears:0,qalys:0,careCost:0,strategyCost:0,transitionCost:0,undiscountedCost:r.initialCost||0,undiscountedLifeYears:0,undiscountedQalys:0};for(const t of [initial,...(r.rewards||[])])rewards.push({...base,Cycle:t.cycle,'Years since entry':t.time,'Calendar year':start+t.time,['Cost per entrant ('+currency+', entry PV)']:t.cost,[label+' per entrant (entry PV)']:t.effect,['Cumulative cost per entrant ('+currency+', entry PV)']:t.cumulativeCost,['Cumulative '+label+' per entrant (entry PV)']:t.cumulativeEffect,['Weighted cycle cost ('+currency+', time-0 PV)']:p*t.cost*dc,['Weighted cycle '+label+' (time-0 PV)']:p*t.effect*de,['Weighted cumulative cost ('+currency+', time-0 PV)']:p*t.cumulativeCost*dc,['Weighted cumulative '+label+' (time-0 PV)']:p*t.cumulativeEffect*de,'Care cost per entrant (entry PV)':t.careCost,'Technology cost per entrant (entry PV)':t.strategyCost,'Event cost per entrant (entry PV)':t.transitionCost,'Undiscounted cost per entrant':t.undiscountedCost,'Undiscounted life-years per entrant':t.undiscountedLifeYears,'Undiscounted QALYs per entrant':t.undiscountedQalys});
       for (const t of r.stateDetails || []) details.push({...base, Cycle:t.cycle, 'State ID':t.state, State:t.name,
@@ -4044,7 +4131,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(project.type==='tree'&&global.ModelCharts.renderDiagram){
       let count=0;function countNode(n){if(!n||count>12)return;count++;(n.children||[]).forEach(countNode);}(project.strategies||[]).forEach(s=>countNode(s.tree));
       if(project.strategies.length>1&&count>12)for(const strategy of project.strategies)append(div=>global.ModelCharts.renderDiagram(project,strategy,div),strategy.name+' — strategy diagram');
-      for(const c of contexts(project,result).filter(c=>c.nodeId)){const strategy=c.model.strategies?.[0];if(!strategy)continue;const name=c.nodeName?.startsWith(c.strategyName)?c.nodeName:c.strategyName+' / '+c.nodeName;append(div=>global.ModelCharts.renderDiagram(c.model,strategy,div),name+' — state diagram');}
+      for(const c of contexts(project,result).filter(c=>c.nodeId)){const strategy=c.model.strategies?.[0];if(!strategy)continue;const name=branchTitle(c);append(div=>global.ModelCharts.renderDiagram(c.model,strategy,div),name+' — state diagram');}
     }
     return diagrams;
   }
@@ -4055,7 +4142,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     nativeStructure(ppt,project);
     const diagrams=collectDiagrams(project,result,options);
     for(const diagram of diagrams){const image=diagram.png?{data:diagram.png,ratio:diagram.ratio||1.6}:diagram.svg?await svgPng(diagram.svg):null;if(image){const s=slideBase(ppt,diagram.title||'Complete model diagram','Diagram exported from the current model.');let width=12.1,height=5.35;if(width/height>image.ratio)width=height*image.ratio;else height=width/image.ratio;s.addImage({data:image.data,x:(13.333-width)/2,y:1.5+(5.35-height)/2,w:width,h:height});}}
-    const settingRows=[['Outcome',effect],['Cost unit',currency],['Cost discount',fmt(project.settings.discountCost*100,2)+'% per year'],['Outcome discount',fmt(project.settings.discountEffect*100,2)+'% per year'],['Starting cohort',fmt(project.settings.cohort,0)],['Willingness to pay',fmt(runWtp,2)+' '+currency+' / '+oneUnit(project)],['Reward timing',project.type==='markov'?project.settings.timing:(cs.length?'Tree payoffs at node times. Each Markov branch has its own reward timing.':'Tree payoffs at node times.')],['Comparator',comparator?.name||'']];if(results.length===1){settingRows.splice(settingRows.findIndex(r=>r[0]==='Comparator'),1);settingRows.splice(settingRows.findIndex(r=>r[0]==='Willingness to pay'),1);}if(project.type==='markov')settingRows.splice(2,0,['Horizon',project.settings.cycles+' cycles × '+project.settings.cycleLength+' years']);tableSlide(ppt,'Evaluation assumptions',['Setting','Value'],settingRows,[4.1,8.1],'Costs and outcomes are reported per original person.');
+    const settingRows=[['Outcome',effect],['Cost unit',currency],['Cost discount',fmt(project.settings.discountCost*100,2)+'% per year'],['Outcome discount',fmt(project.settings.discountEffect*100,2)+'% per year'],['Starting cohort',fmt(project.settings.cohort,0)],['Willingness to pay',fmt(runWtp,2)+' '+currency+' / '+oneUnit(project)],['Reward timing',project.type==='markov'?project.settings.timing:(cs.length?'Tree payoffs at node times. Each Markov branch has its own reward timing.':'Tree payoffs at node times.')],['Comparator',comparator?.name||'']];if(results.length===1){settingRows.splice(settingRows.findIndex(r=>r[0]==='Comparator'),1);settingRows.splice(settingRows.findIndex(r=>r[0]==='Willingness to pay'),1);}if(result.followUp?.length)settingRows.push(['Cohort follow-up',result.followUp.map(b=>b.strategy+' / '+b.path+': years '+fmt(b.entry,4)+' to '+fmt(b.end,4)).join(' · ')]);
+    if(project.type==='markov')settingRows.splice(2,0,['Horizon',project.settings.cycles+' cycles × '+project.settings.cycleLength+' years']);tableSlide(ppt,'Evaluation assumptions',['Setting','Value'],settingRows,[4.1,8.1],'Costs and outcomes are reported per original person.');
     if(results.length>1){tableSlide(ppt,'Cost-effectiveness results',['Strategy','Cost ('+currency+')',effect,'Δ cost','Δ '+effect,'ICER','Status'],(result.cea||[]).map(r=>[r.name,fmt(r.cost,2),fmt(r.effect,5),fmt(r.deltaCost,2),fmt(r.deltaEffect,5),fmt(r.icer,2),r.status]),[2.7,1.6,1.35,1.45,1.35,1.4,2.35],'Increments versus '+(comparator?.name||'comparator')+'; ICER units: '+currency+' per '+oneUnit(project)+'.');}else tableSlide(ppt,'Standalone cohort totals',['Cohort','Cost ('+currency+')',effect],results.map(r=>[r.name,fmt(r.cost,2),fmt(r.effect,5)]),[5.2,3.5,3.5],'Expected discounted totals per starting person. A second strategy is needed for an incremental comparison.');
     if(results.length>1){
       const front=frontierRows(result);
@@ -4070,7 +4158,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         (results.length>plotted.length?'\n\nAll '+results.length+' strategies are in the comparison table.':''),
         {x:8.55,y:1.7,w:4.1,h:5.0,fontSize:13,fit:'shrink',color:C.ink,margin:0});}
     if(results.length>1){const nmb=slideBase(ppt,'Net monetary benefit','At WTP '+fmt(runWtp,2)+' '+currency+' per '+oneUnit(project)+'. Highest NMB is preferred at this threshold.'+(runWtp===0?' At zero WTP, the ranking follows cost alone.':''));nmb.addChart(ppt.ChartType.bar,[{name:'NMB',labels:(result.cea||[]).map(r=>r.name),values:(result.cea||[]).map(r=>r.nmb)}],chartOpts(.7,1.65,11.9,4.95,'Strategy','NMB ('+currency+')',{showLegend:false,barDir:'col',valAxisLabelFormatCode:'#,##0.00',valAxisMinVal:Math.min(0,...(result.cea||[]).map(r=>r.nmb)),valAxisMaxVal:Math.max(0,...(result.cea||[]).map(r=>r.nmb))*1.1||1,showValue:true,dataLabelPosition:'outEnd',dataLabelFormatCode:'#,##0.00'}));}
-    for(const c of cs){const m=c.model,r=c.result,cycleRows=[{time:0,cost:r.initialCost||0,effect:0,cumulativeCost:r.initialCost||0,cumulativeEffect:0},...(r.rewards||[])],description=c.nodeId?(c.nodeName?.startsWith(c.strategyName)?c.nodeName:c.strategyName+' / '+c.nodeName):c.strategyName,conditional=c.nodeId?'Conditional on Markov entry (reach '+fmt(c.probability*100,3)+'%, entry year '+fmt(c.startTime,3)+'). ':'',freq=String(Math.max(1,Math.ceil((r.trace?.length||1)/9)));
+    for(const c of cs){const m=c.model,r=c.result,cycleRows=[{time:0,cost:r.initialCost||0,effect:0,cumulativeCost:r.initialCost||0,cumulativeEffect:0},...(r.rewards||[])],description=branchTitle(c),conditional=c.nodeId?'Conditional on Markov entry (reach '+fmt(c.probability*100,3)+'%, entry year '+fmt(c.startTime,3)+'). ':'',freq=String(Math.max(1,Math.ceil((r.trace?.length||1)/9)));
       const survival=slideBase(ppt,description+' — cohort over time',conditional+'State probabilities are among entrants.');miniTitle(survival,'Survival',.65,1.55,5.9);survival.addChart(ppt.ChartType.line,[series('Alive',r.trace,'alive')],chartOpts(.55,1.95,6.0,4.5,'Years since Markov entry','Proportion alive',{showLegend:false,valAxisMinVal:0,valAxisMaxVal:1,valAxisLabelFormatCode:'0%',catAxisLabelFrequency:freq}));miniTitle(survival,'State membership',6.85,1.55,5.9);const states=m.states||[];survival.addChart(ppt.ChartType.line,states.slice(0,8).map(st=>({name:st.name,labels:r.trace.map(t=>String(t.time)),values:r.trace.map(t=>t.states[st.id])})),chartOpts(6.65,1.95,6.05,4.5,'Years since Markov entry','State proportion',{valAxisMinVal:0,valAxisMaxVal:1,valAxisLabelFormatCode:'0%',catAxisLabelFrequency:freq}));if(states.length>8)survival.addText('First 8 states shown; all states and cycles are in the Excel results.',{x:6.85,y:6.58,w:5.6,h:.26,fontSize:9.5,color:C.muted,margin:0});
       const cycle=slideBase(ppt,description+' — costs and outcomes',conditional+'Values are per entrant, discounted to Markov entry; cycle 0 includes initial cost.');miniTitle(cycle,'Cost per cycle',.65,1.55,5.9);cycle.addChart(ppt.ChartType.line,[series('Cost',cycleRows,'cost')],chartOpts(.55,1.95,6.05,4.5,'Years since entry',currency+' per entrant',{showLegend:false,catAxisLabelFrequency:freq}));miniTitle(cycle,effect+' per cycle',6.85,1.55,5.9);cycle.addChart(ppt.ChartType.line,[series(effect,cycleRows,'effect')],chartOpts(6.65,1.95,6.05,4.5,'Years since entry',effect+' per entrant',{showLegend:false,catAxisLabelFrequency:freq}));
       const cum=slideBase(ppt,description+' — cumulative results',conditional+'Totals include the Markov initial cost.'+(c.nodeId?' Earlier tree rewards are in the overall CEA table.':''));miniTitle(cum,'Cumulative cost',.65,1.55,5.9);cum.addChart(ppt.ChartType.line,[series('Cost',cycleRows,'cumulativeCost')],chartOpts(.55,1.95,6.05,4.5,'Years since entry',currency+' per entrant',{showLegend:false,catAxisLabelFrequency:freq}));miniTitle(cum,'Cumulative '+effect,6.85,1.55,5.9);cum.addChart(ppt.ChartType.line,[series(effect,cycleRows,'cumulativeEffect')],chartOpts(6.65,1.95,6.05,4.5,'Years since entry',effect+' per entrant',{showLegend:false,catAxisLabelFrequency:freq}));
@@ -4798,7 +4886,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const updatedNode=nodes(next.strategies.find(s=>s.id===strategyId)?.tree).get(nodeId)?.node;
         if (!updatedNode?.markovModel) return false;
         const merged=clone(current), owner=merged.strategies.find(s=>s.id===strategyId);
-        nodes(owner.tree).get(nodeId).node.markovModel=updatedNode.markovModel;
+        const previous=nodes(owner.tree).get(nodeId).node;
+        const oldClock=previous.markovModel.settings, newClock=updatedNode.markovModel.settings;
+        previous.markovModel=updatedNode.markovModel;
+        if (global.ModelEngine.sharedCohortClock(merged) &&
+            (oldClock.cycles!==newClock.cycles || oldClock.cycleLength!==newClock.cycleLength)) {
+          global.ModelEngine.setCohortClock(merged,{cycles:newClock.cycles,cycleLength:newClock.cycleLength});
+        }
         return apply(merged,strategyId,nodeId,false);
       }});
     }
@@ -4857,7 +4951,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const displayed=input.dataset.originalDisplay;
         raw=global.SimpleFields.read(input);
         if (raw===null || (key==='prob' && (Number(raw)<0 || Number(raw)>1))) {
+          const rejected=input.value;
           input.value=displayed;
+          global.SimpleFields.rejected(input,(input.getAttribute('aria-label')||key)+': “'+rejected+
+            '” was rejected. Retained '+(displayed||'a blank value')+'.');
           host.querySelector('.pw-feedback').textContent=key==='prob' ?
             'Enter a probability between 0% and 100%. The previous value was retained.' :
             'Enter a number. The previous value was retained.';
@@ -5048,7 +5145,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return Number.isFinite(number) ? String(Number(number.toPrecision(15))) : null;
   }
 
-  global.SimpleFields = {esc, env, input, read};
+  function rejected(control, message) {
+    control.dispatchEvent(new CustomEvent('model-edit-rejected', {bubbles:true, detail:message}));
+  }
+  global.SimpleFields = {esc, env, input, read, rejected};
 })(typeof window === 'undefined' ? globalThis : window);
 
 </script>
@@ -5116,7 +5216,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         (state ? ' data-state="'+esc(state)+'"' : '')+
         (from ? ' data-from="'+esc(from)+'" data-to="'+esc(to)+'"' : '');
       const dt = Number(scope().model.settings?.cycleLength ?? 1);
-      return input(raw,{label,percent,env:env(project,cycle,dt),attrs,scale});
+      const scheduled = cycle>0 && ['cost','utility','transition','cycleCost'].includes(kind) && /\b(cycle|t)\b/.test(String(raw));
+      const field=input(raw,{label,percent,env:env(project,cycle,dt),attrs:attrs+(scheduled?' readonly':''),scale});
+      if (!scheduled) return field;
+      return '<span class="scheduled-field">'+field+'<button class="pw-link" type="button" data-sm-schedule="'+esc(raw)+'" aria-label="'+esc('View schedule for '+label)+'">Varies by cycle</button></span>';
     };
     const countField = (name,key,raw) =>
       '<label>'+esc(name)+newField(raw,key,name)+'</label>';
@@ -5177,7 +5280,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         '<div class="simple-table-wrap"><table class="simple-table" data-sm-matrix aria-label="Transition probabilities per cycle"><thead><tr><th>From ↓ / To →</th>'+
         states.map(st=>'<th scope="col" data-sm-caption="'+esc(st.id)+'">'+esc(st.name)+'</th>').join('')+'<th>Total</th></tr></thead><tbody>'+
         states.map(st=>matrixRow(st,states,arm,environment)).join('')+'</tbody></table></div>'+
-        '<div class="simple-section-head"><h3>Cohort settings</h3></div><div class="simple-markov-settings">'+
+        '<div class="simple-section-head"><h3>Cohort settings</h3></div>'+
+        (global.ModelEngine.sharedCohortClock(project) && project.strategies.length>1 ?
+          '<p class="help">Changing the number or length of cycles sets the duration for every strategy.</p>' : '')+
+        '<div class="simple-markov-settings">'+
         countField('Number of cycles','cycles',model.settings?.cycles ?? 20)+countField('Cycle length (years)','cycleLength',dt)+
         (options.nodeId?'<label>One-off cohort cost ('+esc(currency)+')'+newField(arm.initialCost ?? 0,'initialCost','One-off cohort cost',{cycle:0})+'</label>':'')+
         '<label>Treatment cost per cycle while alive ('+esc(currency)+')'+newField(arm.cycleCost ?? 0,'cycleCost','Treatment cost per cycle while alive',{scale:dt})+
@@ -5230,20 +5336,68 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         arm[key][st.id]=value;
       } else st[field]=value;
     }
-    function change(e) {
+    function editSchedule(button) {
+      const control=button.previousElementSibling, raw=button.dataset.smSchedule;
+      const {settings}=scope().model, factor=Number(control.dataset.scale);
+      const periods=[];
+      for(let cycle=1;cycle<=settings.cycles;cycle++){
+        let display='';
+        try {display=decimal(global.ModelEngine.evaluateExpression(raw,env(project,cycle,settings.cycleLength))*factor);}
+        catch (_) { /* An invalid period remains available for repair. */ }
+        const last=periods.at(-1);
+        if(last && last.display===display) last.end=cycle;
+        else periods.push({start:cycle,end:cycle,display});
+      }
+      const dialog=document.createElement('dialog');
+      dialog.className='schedule-dialog';dialog.setAttribute('aria-label','Edit cycle schedule');
+      dialog.innerHTML='<form method="dialog"><h2>'+esc(control.getAttribute('aria-label'))+'</h2>'+
+        '<label>Period<select data-period>'+periods.map((p,i)=>'<option value="'+i+'">'+
+          (p.start===p.end?'Cycle '+p.start:'Cycles '+p.start+'–'+p.end)+' · '+esc(p.display||'Incomplete')+
+          '</option>').join('')+'<option value="all">All cycles (replace schedule)</option></select></label>'+
+        '<label>Value<input inputmode="decimal" data-value></label><p data-status role="status"></p>'+
+        '<div class="content-tools"><button type="button" class="btn" data-cancel>Cancel</button>'+
+        '<button class="btn primary" type="submit">Apply value</button></div></form>';
+      document.body.appendChild(dialog);
+      const select=dialog.querySelector('select'), field=dialog.querySelector('input');
+      const choose=()=>{field.value=periods[Number(select.value)]?.display||'';};
+      choose();select.onchange=choose;
+      dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+      dialog.onclose=()=>{dialog.remove();if(button.isConnected)button.focus();};
+      dialog.querySelector('form').onsubmit=event=>{
+        event.preventDefault();
+        field.dataset.scale=String(factor);
+        const value=read(field), period=periods[Number(select.value)];
+        if(value===null || control.dataset.smField==='transition' && (Number(value)<0||Number(value)>1)){
+          dialog.querySelector('[data-status]').textContent=control.dataset.smField==='transition'?'Enter a percentage from 0 to 100.':'Enter a numeric value.';return;
+        }
+        const replacement=period ? 'if((cycle >= '+period.start+') * (cycle <= '+period.end+'), '+value+', '+raw+')' : value;
+        if(period && Number(field.value)===Number(period.display) && period.display!==''){dialog.close();return;}
+        try {
+          global.ModelEngine.evaluateExpression(replacement,env(project,period?.start||1,settings.cycleLength));
+        } catch(error) {
+          dialog.querySelector('[data-status]').textContent=error.message;return;
+        }
+        dialog.close();change({target:control},replacement);draw();
+      };
+      dialog.showModal();
+    }
+    function change(e,replacement) {
       const control = e.target.closest('[data-sm-field]');
       if (!control) return;
       const {smField:key,state,from,to} = control.dataset;
       const next = clone(project);
       const {model,arm} = scope(next);
       const st = model.states.find(item=>item.id===state);
-      const value = key === 'name' ? control.value.trim() : read(control);
+      const scheduled=typeof replacement==='string';
+      const value = scheduled ? replacement : key === 'name' ? control.value.trim() : read(control);
       const original = control.dataset.originalDisplay;
-      if (key !== 'name' && value !== null && original !== '' && Number(original) === Number(control.value.trim())) return;
+      if (!scheduled && key !== 'name' && value !== null && original !== '' && Number(original) === Number(control.value.trim())) return;
       const number = Number(value);
       if (value === null || value === '' || key==='cycles' && (!Number.isInteger(number)||number<1||number>2000) ||
           key==='cycleLength' && number<=0 || ['transition','initial'].includes(key) && (number<0||number>1)) {
+        const rejected=control.value;
         control.value = key==='name' ? st.name : original ?? '';
+        global.SimpleFields.rejected(control,control.getAttribute('aria-label')+': “'+rejected+'” was rejected. Retained '+(control.value||'a blank value')+'.');
         feedback(key==='name'?'Enter a state name.':key==='cycles'?'Enter a whole number of cycles from 1 to 2,000.':
           key==='cycleLength'?'Enter a positive cycle length.':['transition','initial'].includes(key)?'Enter a percentage from 0 to 100.':'Enter a number.');
         return;
@@ -5371,7 +5525,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     host.onclick = event => {
       const button=event.target.closest('button');
       if(!button)return;
-      if(button.hasAttribute('data-sm-add'))addState(false);
+      if(button.hasAttribute('data-sm-schedule'))editSchedule(button);
+      else if(button.hasAttribute('data-sm-add'))addState(false);
       else if(button.hasAttribute('data-sm-add-death'))addState(true);
       else if(button.hasAttribute('data-sm-remove'))removeState(button.dataset.smRemove);
     };
@@ -5523,6 +5678,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     seed:12345, policyMode:'reoptimize', wtpMax:50000, sensitivityParams:null, showTransitionCosts:false, treeDiagramMode:'all', inputStrategyId:null, branchContext:null, ioBusy:false, ioMessage:''};
   let toastTimer, modalPreviousFocus, inputsController;
   let fullEditor = false;
+  let rejectedEdit = '', rejectedField = '';
+  function editKey(control){
+    const d=control.dataset;
+    return JSON.stringify([state.strategyId,state.nodeId,control.id,d.pwOwner,d.pwField,d.smField,d.state,d.from,d.to]);
+  }
+  document.addEventListener('change',event=>{
+    if(rejectedEdit && editKey(event.target)===rejectedField){rejectedEdit='';displayRejectedEdit();}
+  },true);
+  function displayRejectedEdit() {
+    const host = document.getElementById('edit-feedback');
+    if (host) host.innerHTML = rejectedEdit ? '<div class="notice error" role="alert">'+esc(rejectedEdit)+
+      ' <button type="button" class="btn small" data-action="dismiss-edit">Dismiss</button></div>' : '';
+  }
+  document.addEventListener('model-edit-rejected',event=>{
+    rejectedField = editKey(event.target);
+    rejectedEdit = strategy().name+' — '+event.detail;
+    displayRejectedEdit();
+  });
   let pristineStarter = false;
   let settingsOpen = false;
 
@@ -5547,8 +5720,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       (settings.outcome==='custom' ? field('Outcome label',settings.outcomeLabel,'data-scope="settings" data-field="outcomeLabel"')+
         field('Outcome unit',settings.outcomeUnit,'data-scope="settings" data-field="outcomeUnit"') : '')+
       field('Cohort size',settings.cohort,'type="number" step="any" min="1" data-scope="settings" data-field="cohort"')+
-      field('Annual cost discount (%)',Number(settings.discountCost)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountCost"')+
-      field('Annual outcome discount (%)',Number(settings.discountEffect)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountEffect"')+
+      field('Annual cost discount (%)',settings.discountCost==null||settings.discountCost===''?'':Number(settings.discountCost)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountCost"')+
+      field('Annual outcome discount (%)',settings.discountEffect==null||settings.discountEffect===''?'':Number(settings.discountEffect)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountEffect"')+
       field('Willingness to pay per '+outcomeUnit(),settings.wtp,'type="number" step="any" min="0" data-scope="settings" data-field="wtp"')+
       '</div>'+editorSwitch()+'</details>';
   }
@@ -5677,7 +5850,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     p.parameters.forEach(q=>{q.name=String(q.name||'parameter');q.distribution=q.distribution||'fixed';q.notes=String(q.notes||'');if(q.sd==null)q.sd=0;});
     p.states=Array.isArray(p.states)?p.states:base.states;
     p.states.forEach(s=>{s.id=String(s.id||uid('state'));s.name=String(s.name||s.id);if(s.initial==null)s.initial='0';if(s.cost==null)s.cost='0';if(s.utility==null)s.utility=s.death?'0':'1';s.death=!!s.death;});
-    function nodeDefaults(n){n.id=String(n.id||uid('node'));n.name=String(n.name||'Node');n.type=n.type||'terminal';n.children=Array.isArray(n.children)?n.children:[];for(const k of ['prob','cost','effect','time','utility','years'])if(n[k]==null)n[k]=(k==='prob'||k==='utility'||k==='years')?'1':'0';n.payoffMode=n.payoffMode||'direct';n.children.forEach(nodeDefaults);}
+    function nodeDefaults(n,parentType){n.id=String(n.id||uid('node'));n.name=String(n.name||'Node');n.type=n.type||'terminal';n.children=Array.isArray(n.children)?n.children:[];for(const k of ['prob','cost','effect','time','utility','years'])if(n[k]==null)n[k]=k==='prob' && parentType==='chance' ? '' : (k==='prob'||k==='utility'||k==='years')?'1':'0';n.payoffMode=n.payoffMode||'direct';n.children.forEach(child=>nodeDefaults(child,n.type));}
     p.strategies.forEach(s=>{s.id=String(s.id||uid('strategy'));s.name=String(s.name||'Strategy');s.initialCost=s.initialCost==null?'0':s.initialCost;s.cycleCost=s.cycleCost==null?'0':s.cycleCost;
       for(const k of ['transitions','transitionCosts','stateCosts','stateUtilities'])s[k]=s[k]&&typeof s[k]==='object'?s[k]:{};
       if(p.type==='tree'){s.tree=s.tree||copy(base.strategies[0].tree);nodeDefaults(s.tree);}
@@ -5754,7 +5927,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function notify(message){clearTimeout(toastTimer);$('#toast-root').innerHTML='<div class="toast">'+esc(message)+'</div>';toastTimer=setTimeout(()=>{$('#toast-root').innerHTML='';},3600);}
   function autosave(){captureAnalysis();if(state.branchContext){state.autosave='Branch draft · apply to save in the tree';return;}try{localStorage.setItem(STORE,JSON.stringify(state.project));state.autosave='Saved in this browser';}catch(_){state.autosave='Browser save unavailable · download your model';}}
   function commit(fn,options={}){if(state.busy||state.ioBusy)return false;pristineStarter=false;state.history.push(JSON.stringify(state.project));if(state.history.length>50)state.history.shift();state.future=[];fn();state.stale=true;state.owsa=null;state.psa=null;state.errors=[];state.warnings=[];autosave();if(options.render===false)refreshEditorChrome();else render();return true;}
-  function installProject(p, options={}){if(state.busy||state.ioBusy){notify('Wait for the current operation to finish before changing models.');return false;}state.project=normalize(p);pristineStarter=options.analyze===false;settingsOpen=false;state.strategyId=state.project.strategies[0].id;state.nodeId=state.project.strategies[0].tree?.id||null;state.tab='build';state.buildTab=state.project.type==='markov'?'diagram':'tree';state.treeDiagramMode='all';state.inputStrategyId=null;state.result=null;state.owsa=null;state.psa=null;state.history=[];state.future=[];state.errors=[];state.warnings=[];state.stale=false;Object.assign(state,analysisSettings(state.project,state.project.analysis));if(options.save!==false)autosave();if(options.analyze!==false&&window.ModelEngine)run(false);else render();}
+  function installProject(p, options={}){if(state.busy||state.ioBusy){notify('Wait for the current operation to finish before changing models.');return false;}state.project=normalize(p);rejectedEdit='';pristineStarter=options.analyze===false;settingsOpen=false;state.strategyId=state.project.strategies[0].id;state.nodeId=state.project.strategies[0].tree?.id||null;state.tab='build';state.buildTab=state.project.type==='markov'?'diagram':'tree';state.treeDiagramMode='all';state.inputStrategyId=null;state.result=null;state.owsa=null;state.psa=null;state.history=[];state.future=[];state.errors=[];state.warnings=[];state.stale=false;Object.assign(state,analysisSettings(state.project,state.project.analysis));if(options.save!==false)autosave();if(options.analyze!==false&&window.ModelEngine)run(false);else render();}
   function run(goToResults=true){if(state.busy||state.ioBusy)return null;try{state.result=window.ModelEngine.run(state.project,{comparatorId:state.comparatorId});state.errors=state.result.errors||[];state.warnings=state.result.warnings||[];state.stale=!state.result.valid;if(goToResults)state.tab='results';render();if(goToResults)focusPage();return state.result;}catch(e){state.errors=[e.message||String(e)];state.result=null;if(goToResults)state.tab='results';render();return null;}}
   function field(label,value,attrs='',help=''){return '<label><span>'+esc(label)+'</span><input value="'+esc(value)+'" '+attrs+'>'+ (help?'<div class="help">'+help+'</div>':'')+'</label>';}
   function select(label,value,options,attrs=''){return '<label><span>'+esc(label)+'</span><select '+attrs+'>'+options.map(o=>'<option value="'+esc(o[0])+'" '+(String(value)===String(o[0])?'selected':'')+' '+(o[2]?'disabled':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';}
@@ -5983,10 +6156,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     window.scrollTo(0,0);
   }
-  function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div class="app-layout">'+(state.tab==='build'&&!simpleView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!simpleView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="guide">Guide</button> <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
+  function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div id="edit-feedback"></div><div class="app-layout">'+(state.tab==='build'&&!simpleView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!simpleView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="guide">Guide</button> <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
     mountInputTables();
     mountSimpleEditor();
     try{if($('#model-diagram')&&window.ModelCharts){if((state.project.type==='markov'||state.treeDiagramMode==='all')&&window.ModelCharts.renderModelDiagram)window.ModelCharts.renderModelDiagram(state.project,$('#model-diagram'),{onSelectNode:(id,strategyId)=>{if(strategyId)state.strategyId=strategyId;state.nodeId=typeof id==='object'?id.id:id;render();}});else window.ModelCharts.renderDiagram(state.project,strategy(),$('#model-diagram'),{selectedNodeId:state.nodeId,onSelectNode:id=>{state.nodeId=typeof id==='object'?id.id:id;render();}});}if($('#results-charts')&&state.result?.valid&&!state.stale)window.ModelCharts.renderResults(state.project,state.result,$('#results-charts'),{student:!fullEditor,economicFirst:simpleView()});if($('#sensitivity-charts')&&(state.owsa||state.psa))window.ModelCharts.renderSensitivity(state.project,state.owsa,state.psa,$('#sensitivity-charts'),{comparatorId:state.comparatorId,targetId:state.targetId,wtp:state.project.settings.wtp});}catch(e){console.error(e);const box=$('#results-charts')||$('#model-diagram')||$('#sensitivity-charts');if(box)box.innerHTML='<div class="notice error">Could not draw this view: '+esc(e.message)+'</div>';}
+    displayRejectedEdit();
     placeEconomicControl();
     lockEditorControls();
     window.scrollTo(0,scroll);}
@@ -6177,8 +6351,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(state.busy||state.ioBusy||!window.ModelExports)return false;
     if(kind!=='inputs'&&(!state.result?.valid||state.stale)){notify('Run the current model before exporting outputs.');return false;}
     captureAnalysis();const project=copy(state.project),result=state.result?copy(state.result):null,analysis={owsa:state.owsa?copy(state.owsa):null,psa:state.psa?copy(state.psa):null};
+    const currentView=$('.result-view-tabs [aria-selected="true"]')?.textContent;
     state.ioBusy=true;state.ioMessage=kind==='slides'?'Preparing PowerPoint slides…':'Preparing Excel workbook…';closeModal();render();
-    try{await new Promise(resolve=>setTimeout(resolve,0));const bytes=kind==='inputs'?await window.ModelExports.parametersWorkbook(project):kind==='results'?await window.ModelExports.resultsWorkbook(project,result,analysis):await window.ModelExports.presentation(project,result,analysis);const ext=kind==='slides'?'pptx':'xlsx';download(safeName(project.name)+'_'+kind+'.'+ext,bytes,kind==='slides'?'application/vnd.openxmlformats-officedocument.presentationml.presentation':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Your '+(kind==='slides'?'PowerPoint':'Excel')+' file is ready.');return true;}catch(e){notify('Export could not be completed: '+e.message);return false;}finally{state.ioBusy=false;state.ioMessage='';render();}
+    try{await new Promise(resolve=>setTimeout(resolve,0));const bytes=kind==='inputs'?await window.ModelExports.parametersWorkbook(project):kind==='results'?await window.ModelExports.resultsWorkbook(project,result,analysis):await window.ModelExports.presentation(project,result,analysis);const ext=kind==='slides'?'pptx':'xlsx';download(safeName(project.name)+'_'+kind+'.'+ext,bytes,kind==='slides'?'application/vnd.openxmlformats-officedocument.presentationml.presentation':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Your '+(kind==='slides'?'PowerPoint':'Excel')+' file is ready.');return true;}catch(e){notify('Export could not be completed: '+e.message);return false;}finally{
+      state.ioBusy=false;state.ioMessage='';render();
+      if(currentView)Array.from(document.querySelectorAll('.result-view-tabs [role="tab"]'))
+        .find(tab=>tab.textContent===currentView)?.click();
+    }
   }
   function readFile(file,asBuffer){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('The selected file could not be read.'));asBuffer?reader.readAsArrayBuffer(file):reader.readAsText(file);});}
   async function importFile(file){
@@ -6220,7 +6399,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const arm=strategy(), name=el.id==='simple-arm-name';
       if(!name && el.value===el.dataset.originalDisplay)return;
       const value=name?el.value.trim():window.SimpleFields.read(el);
-      if(value===null || value===''){el.value=name?arm.name:el.dataset.originalDisplay;notify(name?'Enter a strategy name.':'Enter a number for the initial cost.');return;}
+      if(value===null || value===''){el.value=name?arm.name:el.dataset.originalDisplay;window.SimpleFields.rejected(el,(name?'Strategy name':'Initial cost')+' edit rejected. Retained '+(el.value||'a blank value')+'.');return;}
       const key=name?'name':'initialCost';
       if(String(arm[key])!==value){
         commit(()=>{arm[key]=value;},{render:false});
@@ -6257,7 +6436,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if(button)button.disabled=!state.sensitivityParams.length||state.project.parameters.some(q=>rangeStatus(q)==='incomplete');
       return;
     }
-    const scope=el.dataset.scope,key=el.dataset.field;if(!scope||state.busy||state.ioBusy)return;if(state.branchContext&&scope==='settings'&&inheritedSettings.includes(key)){render();return;}let value=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?null:Number(el.value)):el.value;if(el.dataset.percent)value=Number(value)/100;
+    const scope=el.dataset.scope,key=el.dataset.field;if(!scope||state.busy||state.ioBusy)return;if(state.branchContext&&scope==='settings'&&inheritedSettings.includes(key)){render();return;}let value=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?null:Number(el.value)):el.value;if(el.dataset.percent && value!==null && value!=='')value=Number(value)/100;
     if(scope==='node'&&key==='type'){if(value==='markov'&&!isHybrid()){notify('Markov branches are available in the Decision tree + Markov model type.');render();return;}const n=selectedNode().node;if(n.type!==value&&((['terminal','markov'].includes(value)&&n.children?.length)||n.type==='markov')&&!confirm('Changing this node type replaces its later branches or Markov cohort. You can undo this change.')){render();return;}}
     const deferred=event.isTrusted && el.matches('textarea,input:not([type=checkbox])');
     commit(()=>{const p=state.project,s=strategy();if(scope==='project')p[key]=value;else if(scope==='settings'){p.settings[key]=value;if(key==='outcome'&&value==='custom'){p.settings.outcomeLabel=p.settings.outcomeLabel||'Expected utility';p.settings.outcomeUnit=p.settings.outcomeUnit||'utility unit';}if(key==='wtp')state.wtpMax=Math.max(state.wtpMax,Number(value)||0);}else if(scope==='strategy')s[key]=value;else if(scope==='parameter')p.parameters[Number(el.dataset.i)][key]=value;else if(scope==='state'){const x=p.states[Number(el.dataset.i)];x[key]=value;if(key==='death'&&value){x.cost='0';x.utility='0';for(const st of p.strategies){for(const dest of p.states)st.transitions[x.id][dest.id]=dest.id===x.id?'1':'0';delete st.stateCosts[x.id];delete st.stateUtilities[x.id];}}}else if(scope==='transition'||scope==='transitionCost'){const target=scope==='transition'?s.transitions:s.transitionCosts;target[el.dataset.from]=target[el.dataset.from]||{};target[el.dataset.from][el.dataset.to]=value;}else if(scope==='stateOverrideCost'||scope==='stateOverrideUtility'){const target=scope==='stateOverrideCost'?s.stateCosts:s.stateUtilities;if(String(value).trim()==='')delete target[el.dataset.state];else target[el.dataset.state]=value;}else if(scope==='node'){const n=selectedNode().node;n[key]=value;if(key==='type'){if(['terminal','markov'].includes(value))n.children=[];if(value==='markov'){n.markovModel=n.markovModel||blankBranch();n.payoffMode='direct';}else delete n.markovModel;}}},{render:!deferred});
@@ -6305,6 +6484,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       return;
     }
     if(action==='edit-markov'||action==='wizard-markov')return openMarkovBranch(state.nodeId,action==='wizard-markov');
+    if(action==='dismiss-edit'){rejectedEdit='';displayRejectedEdit();return;}
     if(action==='restore-workspace' && previousWorkspace && !state.branchContext){
       if(!replaceConfirm())return;
       installReplacement(previousWorkspace.project);
@@ -6400,7 +6580,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         state.errors.push('Draw '+state.psa.invalidDraw.number+' · seed '+state.psa.seed+'. Sampled inputs: '+values);
       }}catch(e){state.errors=[e.message||String(e)];}finally{state.busy=false;render();if(state.psa?.valid)notify('PSA completed with '+state.psa.iterations+' paired parameter draws.');}return;}
   });
-  document.addEventListener('keydown',e=>{if(wizardOpen()){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();notify('Apply the guided draft before saving its model file.');}return;}if(e.key==='Tab'&&$('#modal-root').firstElementChild){const controls=[...$('#modal-root').querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],summary,[tabindex="0"]')]
+  document.addEventListener('keydown',e=>{if(document.querySelector('.schedule-dialog[open]')){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s')e.preventDefault();return;}if(wizardOpen()){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();notify('Apply the guided draft before saving its model file.');}return;}if(e.key==='Tab'&&$('#modal-root').firstElementChild){const controls=[...$('#modal-root').querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],summary,[tabindex="0"]')]
       .filter(el=>!el.hidden && !el.closest('[hidden]') && (!el.closest('details:not([open])') || el.matches('details:not([open]) > summary')));const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&(document.activeElement===first||!$('#modal-root').contains(document.activeElement))){e.preventDefault();last?.focus();}else if(!e.shiftKey&&(document.activeElement===last||!$('#modal-root').contains(document.activeElement))){e.preventDefault();first?.focus();}}if(e.key==='Escape')closeModal();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(state.project)downloadModel();}});
   let collapsedPrintSettings=[];
   window.addEventListener('beforeprint',()=>{

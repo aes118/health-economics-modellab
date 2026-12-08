@@ -43,7 +43,7 @@ async function main() {
       }
       return all.length;
     });
-    assert.equal(templates,10);
+    assert.equal(templates,12);
     console.log('PASS all twelve templates render finite charts and scalar CSV records');
     await page.evaluate(()=>fixture('migraine_tree'));
     assert.match(await page.locator('.cea-reading').innerText(),/threshold of zero/);

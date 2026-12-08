@@ -388,3 +388,13 @@
   color: #425968;
   font-size: .83rem;
 }
+
+#edit-feedback:not(:empty){max-width:1100px;margin:8px auto;padding:0 12px}
+#edit-feedback .notice{margin:0}
+.scheduled-field{display:grid;gap:3px}
+.scheduled-field input[readonly]{background:#edf4f5}
+.scheduled-field button{justify-self:start}
+.schedule-dialog{width:min(420px,92vw);border:1px solid #adc2ca;border-radius:12px;padding:22px;color:#193544}
+.schedule-dialog::backdrop{background:#102a3966}
+.schedule-dialog h2{margin:0 0 14px}
+.schedule-dialog label{display:grid;gap:4px;margin:10px 0}

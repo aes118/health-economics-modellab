@@ -49,8 +49,18 @@
     const Y=v=>box.bottom-(Number(v)-yDomain[0])/(yDomain[1]-yDomain[0])*(box.bottom-box.top);
     let html=svgStart(id,title,width,height,description||`${xLabel}; ${yLabel}.`);
     html+=`<defs><clipPath id="${id}-clip"><rect x="${box.left}" y="${box.top}" width="${box.right-box.left}" height="${box.bottom-box.top}"/></clipPath></defs>`;
-    ticks(yDomain[0],yDomain[1]).forEach(v=>{html+=`<line x1="${box.left}" y1="${Y(v)}" x2="${box.right}" y2="${Y(v)}" stroke="${GRID}"/>`+text(box.left-10,Y(v)+4,yFormat(v),'text-anchor="end" fill="'+MUTED+'"');});
-    (xTicks||ticks(xDomain[0],xDomain[1])).forEach(v=>{html+=text(X(v),box.bottom+22,xFormat(v),'text-anchor="middle" fill="'+MUTED+'"');});
+    const yt=ticks(yDomain[0],yDomain[1]), xt=xTicks||ticks(xDomain[0],xDomain[1]);
+    function distinctLabels(values, format) {
+      if (new Set(values.map(v=>format(v))).size===values.length) return format;
+      for (let digits=1;digits<=15;digits++) {
+        const label=v=>num(v,digits);
+        if (new Set(values.map(label)).size===values.length) return label;
+      }
+      return v=>String(v);
+    }
+    yFormat=distinctLabels(yt,yFormat); xFormat=distinctLabels(xt,xFormat);
+    yt.forEach(v=>{html+=`<line x1="${box.left}" y1="${Y(v)}" x2="${box.right}" y2="${Y(v)}" stroke="${GRID}"/>`+text(box.left-10,Y(v)+4,yFormat(v),'text-anchor="end" fill="'+MUTED+'"');});
+    xt.forEach(v=>{html+=text(X(v),box.bottom+22,xFormat(v),'text-anchor="middle" fill="'+MUTED+'"');});
     html+=`<path d="M${box.left},${box.top} V${box.bottom} H${box.right}" fill="none" stroke="#8296a1"/>`;
     html+=text((box.left+box.right)/2,box.bottom+46,xLabel,'text-anchor="middle" font-weight="600"');
     html+=`<text transform="translate(19 ${(box.top+box.bottom)/2}) rotate(-90)" text-anchor="middle" fill="${INK}" font-size="11" font-weight="600">${esc(yLabel)}</text>`;
@@ -106,7 +116,9 @@
       if(lines[i] && joined.length>lineLength)lines.push(word);
       else lines[i]=joined.trim();
     }
-    const titleHeight=42+(lines.length-1)*21;
+    const caption=svg.closest('.patient-chart-grid .chart-card')?.querySelector('.chart-note')?.textContent || '';
+    const titleHeight=42+(lines.length-1)*21+(caption?20:0);
+    if(caption)copy.querySelector('desc').textContent+=' '+caption;
     const group = document.createElementNS(ns,'g');
     group.setAttribute('transform','translate(0 '+titleHeight+')');
     Array.from(copy.children).forEach(child => {
@@ -124,6 +136,12 @@
       heading.appendChild(tspan);
     });
     copy.appendChild(bg); copy.appendChild(group); copy.appendChild(heading);
+    if(caption){
+      const note=document.createElementNS(ns,'text');
+      note.setAttribute('x','24');note.setAttribute('y',String(titleHeight-10));
+      note.setAttribute('font-size','12');note.setAttribute('fill',MUTED);note.textContent=caption;
+      copy.appendChild(note);
+    }
     copy.setAttribute('height',String(height+titleHeight)); copy.setAttribute('viewBox',`0 0 ${width} ${height+titleHeight}`);
     const stem = title.replace(/[^\p{L}\p{N}_-]+/gu,'_').replace(/^_+|_+$/g,'').slice(0,120) || 'model-chart';
     return {filename:stem+'.svg', text:new XMLSerializer().serializeToString(copy)};
@@ -499,6 +517,13 @@
     const settings = result.settings || project.settings;
     const timeframe = project.type==='markov' ? num(settings.cycles*settings.cycleLength,4)+'-year horizon' : 'Rewards at their specified payoff years';
     html+=`<p class="result-assumptions">${esc(timeframe)} · annual discount rates: ${num(settings.discountCost*100,3)}% for costs and ${num(settings.discountEffect*100,3)}% for outcomes. Values are per initial person.</p>`;
+    if(result.followUp?.length){
+      if(result.unequalFollowUp)html+='<p class="notice" role="status">Cohort branches end at different times. Review follow-up before interpreting the economic comparison.</p>';
+      html+=table('Cohort follow-up',result.followUp,[
+        {key:'strategy',label:'Strategy'},{key:'path',label:'Cohort pathway'},
+        {key:'entry',label:'Entry year',format:v=>num(v,6)},{key:'end',label:'End year',format:v=>num(v,6)}
+      ],{open:result.unequalFollowUp});
+    }
     if(results.length===1){html+=table('Expected outcomes',results,[{key:'name',label:'Model'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,6)}],{open:true,note:'This is a standalone model. Costs and outcomes are per initial person; add an alternative to calculate incremental cost-effectiveness.'});}
     else {
     const winners=result.cea.filter(r=>result.preferred.includes(r.id)).map(r=>r.name);

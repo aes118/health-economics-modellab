@@ -222,7 +222,13 @@
         const updatedNode=nodes(next.strategies.find(s=>s.id===strategyId)?.tree).get(nodeId)?.node;
         if (!updatedNode?.markovModel) return false;
         const merged=clone(current), owner=merged.strategies.find(s=>s.id===strategyId);
-        nodes(owner.tree).get(nodeId).node.markovModel=updatedNode.markovModel;
+        const previous=nodes(owner.tree).get(nodeId).node;
+        const oldClock=previous.markovModel.settings, newClock=updatedNode.markovModel.settings;
+        previous.markovModel=updatedNode.markovModel;
+        if (global.ModelEngine.sharedCohortClock(merged) &&
+            (oldClock.cycles!==newClock.cycles || oldClock.cycleLength!==newClock.cycleLength)) {
+          global.ModelEngine.setCohortClock(merged,{cycles:newClock.cycles,cycleLength:newClock.cycleLength});
+        }
         return apply(merged,strategyId,nodeId,false);
       }});
     }
@@ -281,7 +287,10 @@
         const displayed=input.dataset.originalDisplay;
         raw=global.SimpleFields.read(input);
         if (raw===null || (key==='prob' && (Number(raw)<0 || Number(raw)>1))) {
+          const rejected=input.value;
           input.value=displayed;
+          global.SimpleFields.rejected(input,(input.getAttribute('aria-label')||key)+': “'+rejected+
+            '” was rejected. Retained '+(displayed||'a blank value')+'.');
           host.querySelector('.pw-feedback').textContent=key==='prob' ?
             'Enter a probability between 0% and 100%. The previous value was retained.' :
             'Enter a number. The previous value was retained.';

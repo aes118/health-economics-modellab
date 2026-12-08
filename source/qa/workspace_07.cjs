@@ -17,6 +17,7 @@ async function main() {
     page.on('dialog',d=>d.accept());
     await page.goto(pathToFileURL(filename).href);
     await page.waitForSelector('.project-title');
+    await page.locator('#simple-settings > summary').click();
     await page.locator('[data-action="switch-editor"]').click();
     const project=()=>page.evaluate(()=>ModelLab.getProject());
     const act=name=>page.locator('[data-action="'+name+'"]').first();

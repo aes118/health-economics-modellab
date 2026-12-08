@@ -13,6 +13,24 @@
     seed:12345, policyMode:'reoptimize', wtpMax:50000, sensitivityParams:null, showTransitionCosts:false, treeDiagramMode:'all', inputStrategyId:null, branchContext:null, ioBusy:false, ioMessage:''};
   let toastTimer, modalPreviousFocus, inputsController;
   let fullEditor = false;
+  let rejectedEdit = '', rejectedField = '';
+  function editKey(control){
+    const d=control.dataset;
+    return JSON.stringify([state.strategyId,state.nodeId,control.id,d.pwOwner,d.pwField,d.smField,d.state,d.from,d.to]);
+  }
+  document.addEventListener('change',event=>{
+    if(rejectedEdit && editKey(event.target)===rejectedField){rejectedEdit='';displayRejectedEdit();}
+  },true);
+  function displayRejectedEdit() {
+    const host = document.getElementById('edit-feedback');
+    if (host) host.innerHTML = rejectedEdit ? '<div class="notice error" role="alert">'+esc(rejectedEdit)+
+      ' <button type="button" class="btn small" data-action="dismiss-edit">Dismiss</button></div>' : '';
+  }
+  document.addEventListener('model-edit-rejected',event=>{
+    rejectedField = editKey(event.target);
+    rejectedEdit = strategy().name+' — '+event.detail;
+    displayRejectedEdit();
+  });
   let pristineStarter = false;
   let settingsOpen = false;
 
@@ -37,8 +55,8 @@
       (settings.outcome==='custom' ? field('Outcome label',settings.outcomeLabel,'data-scope="settings" data-field="outcomeLabel"')+
         field('Outcome unit',settings.outcomeUnit,'data-scope="settings" data-field="outcomeUnit"') : '')+
       field('Cohort size',settings.cohort,'type="number" step="any" min="1" data-scope="settings" data-field="cohort"')+
-      field('Annual cost discount (%)',Number(settings.discountCost)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountCost"')+
-      field('Annual outcome discount (%)',Number(settings.discountEffect)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountEffect"')+
+      field('Annual cost discount (%)',settings.discountCost==null||settings.discountCost===''?'':Number(settings.discountCost)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountCost"')+
+      field('Annual outcome discount (%)',settings.discountEffect==null||settings.discountEffect===''?'':Number(settings.discountEffect)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountEffect"')+
       field('Willingness to pay per '+outcomeUnit(),settings.wtp,'type="number" step="any" min="0" data-scope="settings" data-field="wtp"')+
       '</div>'+editorSwitch()+'</details>';
   }
@@ -167,7 +185,7 @@
     p.parameters.forEach(q=>{q.name=String(q.name||'parameter');q.distribution=q.distribution||'fixed';q.notes=String(q.notes||'');if(q.sd==null)q.sd=0;});
     p.states=Array.isArray(p.states)?p.states:base.states;
     p.states.forEach(s=>{s.id=String(s.id||uid('state'));s.name=String(s.name||s.id);if(s.initial==null)s.initial='0';if(s.cost==null)s.cost='0';if(s.utility==null)s.utility=s.death?'0':'1';s.death=!!s.death;});
-    function nodeDefaults(n){n.id=String(n.id||uid('node'));n.name=String(n.name||'Node');n.type=n.type||'terminal';n.children=Array.isArray(n.children)?n.children:[];for(const k of ['prob','cost','effect','time','utility','years'])if(n[k]==null)n[k]=(k==='prob'||k==='utility'||k==='years')?'1':'0';n.payoffMode=n.payoffMode||'direct';n.children.forEach(nodeDefaults);}
+    function nodeDefaults(n,parentType){n.id=String(n.id||uid('node'));n.name=String(n.name||'Node');n.type=n.type||'terminal';n.children=Array.isArray(n.children)?n.children:[];for(const k of ['prob','cost','effect','time','utility','years'])if(n[k]==null)n[k]=k==='prob' && parentType==='chance' ? '' : (k==='prob'||k==='utility'||k==='years')?'1':'0';n.payoffMode=n.payoffMode||'direct';n.children.forEach(child=>nodeDefaults(child,n.type));}
     p.strategies.forEach(s=>{s.id=String(s.id||uid('strategy'));s.name=String(s.name||'Strategy');s.initialCost=s.initialCost==null?'0':s.initialCost;s.cycleCost=s.cycleCost==null?'0':s.cycleCost;
       for(const k of ['transitions','transitionCosts','stateCosts','stateUtilities'])s[k]=s[k]&&typeof s[k]==='object'?s[k]:{};
       if(p.type==='tree'){s.tree=s.tree||copy(base.strategies[0].tree);nodeDefaults(s.tree);}
@@ -244,7 +262,7 @@
   function notify(message){clearTimeout(toastTimer);$('#toast-root').innerHTML='<div class="toast">'+esc(message)+'</div>';toastTimer=setTimeout(()=>{$('#toast-root').innerHTML='';},3600);}
   function autosave(){captureAnalysis();if(state.branchContext){state.autosave='Branch draft · apply to save in the tree';return;}try{localStorage.setItem(STORE,JSON.stringify(state.project));state.autosave='Saved in this browser';}catch(_){state.autosave='Browser save unavailable · download your model';}}
   function commit(fn,options={}){if(state.busy||state.ioBusy)return false;pristineStarter=false;state.history.push(JSON.stringify(state.project));if(state.history.length>50)state.history.shift();state.future=[];fn();state.stale=true;state.owsa=null;state.psa=null;state.errors=[];state.warnings=[];autosave();if(options.render===false)refreshEditorChrome();else render();return true;}
-  function installProject(p, options={}){if(state.busy||state.ioBusy){notify('Wait for the current operation to finish before changing models.');return false;}state.project=normalize(p);pristineStarter=options.analyze===false;settingsOpen=false;state.strategyId=state.project.strategies[0].id;state.nodeId=state.project.strategies[0].tree?.id||null;state.tab='build';state.buildTab=state.project.type==='markov'?'diagram':'tree';state.treeDiagramMode='all';state.inputStrategyId=null;state.result=null;state.owsa=null;state.psa=null;state.history=[];state.future=[];state.errors=[];state.warnings=[];state.stale=false;Object.assign(state,analysisSettings(state.project,state.project.analysis));if(options.save!==false)autosave();if(options.analyze!==false&&window.ModelEngine)run(false);else render();}
+  function installProject(p, options={}){if(state.busy||state.ioBusy){notify('Wait for the current operation to finish before changing models.');return false;}state.project=normalize(p);rejectedEdit='';pristineStarter=options.analyze===false;settingsOpen=false;state.strategyId=state.project.strategies[0].id;state.nodeId=state.project.strategies[0].tree?.id||null;state.tab='build';state.buildTab=state.project.type==='markov'?'diagram':'tree';state.treeDiagramMode='all';state.inputStrategyId=null;state.result=null;state.owsa=null;state.psa=null;state.history=[];state.future=[];state.errors=[];state.warnings=[];state.stale=false;Object.assign(state,analysisSettings(state.project,state.project.analysis));if(options.save!==false)autosave();if(options.analyze!==false&&window.ModelEngine)run(false);else render();}
   function run(goToResults=true){if(state.busy||state.ioBusy)return null;try{state.result=window.ModelEngine.run(state.project,{comparatorId:state.comparatorId});state.errors=state.result.errors||[];state.warnings=state.result.warnings||[];state.stale=!state.result.valid;if(goToResults)state.tab='results';render();if(goToResults)focusPage();return state.result;}catch(e){state.errors=[e.message||String(e)];state.result=null;if(goToResults)state.tab='results';render();return null;}}
   function field(label,value,attrs='',help=''){return '<label><span>'+esc(label)+'</span><input value="'+esc(value)+'" '+attrs+'>'+ (help?'<div class="help">'+help+'</div>':'')+'</label>';}
   function select(label,value,options,attrs=''){return '<label><span>'+esc(label)+'</span><select '+attrs+'>'+options.map(o=>'<option value="'+esc(o[0])+'" '+(String(value)===String(o[0])?'selected':'')+' '+(o[2]?'disabled':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';}
@@ -473,10 +491,11 @@
     if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     window.scrollTo(0,0);
   }
-  function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div class="app-layout">'+(state.tab==='build'&&!simpleView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!simpleView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="guide">Guide</button> <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
+  function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div id="edit-feedback"></div><div class="app-layout">'+(state.tab==='build'&&!simpleView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!simpleView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="guide">Guide</button> <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
     mountInputTables();
     mountSimpleEditor();
     try{if($('#model-diagram')&&window.ModelCharts){if((state.project.type==='markov'||state.treeDiagramMode==='all')&&window.ModelCharts.renderModelDiagram)window.ModelCharts.renderModelDiagram(state.project,$('#model-diagram'),{onSelectNode:(id,strategyId)=>{if(strategyId)state.strategyId=strategyId;state.nodeId=typeof id==='object'?id.id:id;render();}});else window.ModelCharts.renderDiagram(state.project,strategy(),$('#model-diagram'),{selectedNodeId:state.nodeId,onSelectNode:id=>{state.nodeId=typeof id==='object'?id.id:id;render();}});}if($('#results-charts')&&state.result?.valid&&!state.stale)window.ModelCharts.renderResults(state.project,state.result,$('#results-charts'),{student:!fullEditor,economicFirst:simpleView()});if($('#sensitivity-charts')&&(state.owsa||state.psa))window.ModelCharts.renderSensitivity(state.project,state.owsa,state.psa,$('#sensitivity-charts'),{comparatorId:state.comparatorId,targetId:state.targetId,wtp:state.project.settings.wtp});}catch(e){console.error(e);const box=$('#results-charts')||$('#model-diagram')||$('#sensitivity-charts');if(box)box.innerHTML='<div class="notice error">Could not draw this view: '+esc(e.message)+'</div>';}
+    displayRejectedEdit();
     placeEconomicControl();
     lockEditorControls();
     window.scrollTo(0,scroll);}
@@ -667,8 +686,13 @@
     if(state.busy||state.ioBusy||!window.ModelExports)return false;
     if(kind!=='inputs'&&(!state.result?.valid||state.stale)){notify('Run the current model before exporting outputs.');return false;}
     captureAnalysis();const project=copy(state.project),result=state.result?copy(state.result):null,analysis={owsa:state.owsa?copy(state.owsa):null,psa:state.psa?copy(state.psa):null};
+    const currentView=$('.result-view-tabs [aria-selected="true"]')?.textContent;
     state.ioBusy=true;state.ioMessage=kind==='slides'?'Preparing PowerPoint slides…':'Preparing Excel workbook…';closeModal();render();
-    try{await new Promise(resolve=>setTimeout(resolve,0));const bytes=kind==='inputs'?await window.ModelExports.parametersWorkbook(project):kind==='results'?await window.ModelExports.resultsWorkbook(project,result,analysis):await window.ModelExports.presentation(project,result,analysis);const ext=kind==='slides'?'pptx':'xlsx';download(safeName(project.name)+'_'+kind+'.'+ext,bytes,kind==='slides'?'application/vnd.openxmlformats-officedocument.presentationml.presentation':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Your '+(kind==='slides'?'PowerPoint':'Excel')+' file is ready.');return true;}catch(e){notify('Export could not be completed: '+e.message);return false;}finally{state.ioBusy=false;state.ioMessage='';render();}
+    try{await new Promise(resolve=>setTimeout(resolve,0));const bytes=kind==='inputs'?await window.ModelExports.parametersWorkbook(project):kind==='results'?await window.ModelExports.resultsWorkbook(project,result,analysis):await window.ModelExports.presentation(project,result,analysis);const ext=kind==='slides'?'pptx':'xlsx';download(safeName(project.name)+'_'+kind+'.'+ext,bytes,kind==='slides'?'application/vnd.openxmlformats-officedocument.presentationml.presentation':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Your '+(kind==='slides'?'PowerPoint':'Excel')+' file is ready.');return true;}catch(e){notify('Export could not be completed: '+e.message);return false;}finally{
+      state.ioBusy=false;state.ioMessage='';render();
+      if(currentView)Array.from(document.querySelectorAll('.result-view-tabs [role="tab"]'))
+        .find(tab=>tab.textContent===currentView)?.click();
+    }
   }
   function readFile(file,asBuffer){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('The selected file could not be read.'));asBuffer?reader.readAsArrayBuffer(file):reader.readAsText(file);});}
   async function importFile(file){
@@ -710,7 +734,7 @@
       const arm=strategy(), name=el.id==='simple-arm-name';
       if(!name && el.value===el.dataset.originalDisplay)return;
       const value=name?el.value.trim():window.SimpleFields.read(el);
-      if(value===null || value===''){el.value=name?arm.name:el.dataset.originalDisplay;notify(name?'Enter a strategy name.':'Enter a number for the initial cost.');return;}
+      if(value===null || value===''){el.value=name?arm.name:el.dataset.originalDisplay;window.SimpleFields.rejected(el,(name?'Strategy name':'Initial cost')+' edit rejected. Retained '+(el.value||'a blank value')+'.');return;}
       const key=name?'name':'initialCost';
       if(String(arm[key])!==value){
         commit(()=>{arm[key]=value;},{render:false});
@@ -747,7 +771,7 @@
       if(button)button.disabled=!state.sensitivityParams.length||state.project.parameters.some(q=>rangeStatus(q)==='incomplete');
       return;
     }
-    const scope=el.dataset.scope,key=el.dataset.field;if(!scope||state.busy||state.ioBusy)return;if(state.branchContext&&scope==='settings'&&inheritedSettings.includes(key)){render();return;}let value=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?null:Number(el.value)):el.value;if(el.dataset.percent)value=Number(value)/100;
+    const scope=el.dataset.scope,key=el.dataset.field;if(!scope||state.busy||state.ioBusy)return;if(state.branchContext&&scope==='settings'&&inheritedSettings.includes(key)){render();return;}let value=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?null:Number(el.value)):el.value;if(el.dataset.percent && value!==null && value!=='')value=Number(value)/100;
     if(scope==='node'&&key==='type'){if(value==='markov'&&!isHybrid()){notify('Markov branches are available in the Decision tree + Markov model type.');render();return;}const n=selectedNode().node;if(n.type!==value&&((['terminal','markov'].includes(value)&&n.children?.length)||n.type==='markov')&&!confirm('Changing this node type replaces its later branches or Markov cohort. You can undo this change.')){render();return;}}
     const deferred=event.isTrusted && el.matches('textarea,input:not([type=checkbox])');
     commit(()=>{const p=state.project,s=strategy();if(scope==='project')p[key]=value;else if(scope==='settings'){p.settings[key]=value;if(key==='outcome'&&value==='custom'){p.settings.outcomeLabel=p.settings.outcomeLabel||'Expected utility';p.settings.outcomeUnit=p.settings.outcomeUnit||'utility unit';}if(key==='wtp')state.wtpMax=Math.max(state.wtpMax,Number(value)||0);}else if(scope==='strategy')s[key]=value;else if(scope==='parameter')p.parameters[Number(el.dataset.i)][key]=value;else if(scope==='state'){const x=p.states[Number(el.dataset.i)];x[key]=value;if(key==='death'&&value){x.cost='0';x.utility='0';for(const st of p.strategies){for(const dest of p.states)st.transitions[x.id][dest.id]=dest.id===x.id?'1':'0';delete st.stateCosts[x.id];delete st.stateUtilities[x.id];}}}else if(scope==='transition'||scope==='transitionCost'){const target=scope==='transition'?s.transitions:s.transitionCosts;target[el.dataset.from]=target[el.dataset.from]||{};target[el.dataset.from][el.dataset.to]=value;}else if(scope==='stateOverrideCost'||scope==='stateOverrideUtility'){const target=scope==='stateOverrideCost'?s.stateCosts:s.stateUtilities;if(String(value).trim()==='')delete target[el.dataset.state];else target[el.dataset.state]=value;}else if(scope==='node'){const n=selectedNode().node;n[key]=value;if(key==='type'){if(['terminal','markov'].includes(value))n.children=[];if(value==='markov'){n.markovModel=n.markovModel||blankBranch();n.payoffMode='direct';}else delete n.markovModel;}}},{render:!deferred});
@@ -795,6 +819,7 @@
       return;
     }
     if(action==='edit-markov'||action==='wizard-markov')return openMarkovBranch(state.nodeId,action==='wizard-markov');
+    if(action==='dismiss-edit'){rejectedEdit='';displayRejectedEdit();return;}
     if(action==='restore-workspace' && previousWorkspace && !state.branchContext){
       if(!replaceConfirm())return;
       installReplacement(previousWorkspace.project);
@@ -890,7 +915,7 @@
         state.errors.push('Draw '+state.psa.invalidDraw.number+' · seed '+state.psa.seed+'. Sampled inputs: '+values);
       }}catch(e){state.errors=[e.message||String(e)];}finally{state.busy=false;render();if(state.psa?.valid)notify('PSA completed with '+state.psa.iterations+' paired parameter draws.');}return;}
   });
-  document.addEventListener('keydown',e=>{if(wizardOpen()){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();notify('Apply the guided draft before saving its model file.');}return;}if(e.key==='Tab'&&$('#modal-root').firstElementChild){const controls=[...$('#modal-root').querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],summary,[tabindex="0"]')]
+  document.addEventListener('keydown',e=>{if(document.querySelector('.schedule-dialog[open]')){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s')e.preventDefault();return;}if(wizardOpen()){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();notify('Apply the guided draft before saving its model file.');}return;}if(e.key==='Tab'&&$('#modal-root').firstElementChild){const controls=[...$('#modal-root').querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],summary,[tabindex="0"]')]
       .filter(el=>!el.hidden && !el.closest('[hidden]') && (!el.closest('details:not([open])') || el.matches('details:not([open]) > summary')));const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&(document.activeElement===first||!$('#modal-root').contains(document.activeElement))){e.preventDefault();last?.focus();}else if(!e.shiftKey&&(document.activeElement===last||!$('#modal-root').contains(document.activeElement))){e.preventDefault();first?.focus();}}if(e.key==='Escape')closeModal();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(state.project)downloadModel();}});
   let collapsedPrintSettings=[];
   window.addEventListener('beforeprint',()=>{
