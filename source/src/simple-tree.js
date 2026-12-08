@@ -95,11 +95,7 @@
     if (node.type === 'terminal' && hybrid) actions += button('attach-cohort', 'Add Markov cohort');
     if (node.type === 'terminal') {
       actions += '<details data-pw-details="more"><summary>More branch actions</summary>' +
-        button('split-decision', 'Add decision') +
-        (parent?.children.length > 1 ? button('delete-branch', 'Remove branch') : '') + '</details>';
-    } else if (group && parent?.children.length > 1) {
-      actions += '<details data-pw-details="more"><summary>More branch actions</summary>' +
-        button('delete-branch', 'Remove branch') + '</details>';
+        button('split-decision', 'Add decision') + '</details>';
     }
     const nonzero = key => node[key] != null && String(node[key]).trim() !== '' && Number(node[key]) !== 0;
     let rewards = '';

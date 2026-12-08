@@ -338,7 +338,9 @@
       field((markov?'Additional entry ':'Incremental ')+outcome()+' at this node',n.effect,'class="mono" data-scope="node" data-field="effect"'))+
       '</div>'+(markov?markovBranchCard(n):'')+'<hr style="border:0;border-top:1px solid var(--line);margin:15px 0">'+(terminal?'<div class="split-leaf"><button class="btn small" data-action="split-terminal">Split into two outcomes</button><p class="help">Move this payoff to both new endpoints. Enter the new conditional probabilities and payoffs in Input tables.</p></div>':'')+(!markov?'<div class="field-label">Add a child</div><div class="node-actions">'+
       '<button class="btn small node-add node-type-chance" data-action="add-node" data-type="chance">'+nodeSymbol('chance')+'<span>+ Chance</span></button><button class="btn small node-add node-type-terminal" data-action="add-node" data-type="terminal">'+nodeSymbol('terminal')+'<span>+ Outcome</span></button><button class="btn small node-add node-type-decision" data-action="add-node" data-type="decision">'+nodeSymbol('decision')+'<span>+ Decision</span></button>'+(hybrid?'<button class="btn small node-add node-type-markov" data-action="add-node" data-type="markov">'+nodeSymbol('markov')+'<span>+ Markov</span></button>':'')+'</div>':'')+
-      '<div class="node-actions" style="margin-top:8px"><button class="btn small" data-action="clone-node" '+(isRoot?'disabled':'')+'>Duplicate branch</button><button class="btn small danger" data-action="delete-node" '+(isRoot?'disabled':'')+'>Delete branch</button></div>'+
+      '<div class="node-actions" style="margin-top:8px"><button class="btn small" data-action="clone-node" '+(isRoot?'disabled':'')+'>Duplicate branch</button>'+
+      (window.Pathways.canMergeOutcome(entry.parent,n)?'<button class="btn small" data-action="merge-outcome">Merge outcome into '+esc(entry.parent.name)+'</button>':'')+
+      '<button class="btn small danger" data-action="delete-node" '+(isRoot?'disabled':'')+'>Delete selected box</button></div>'+
       '<p class="help">Node costs and effects accumulate along a path. Parent costs are paid once before subsequent branch outcomes.</p><p class="help"><strong>Outcome units:</strong> direct effects use the selected outcome units. Switching between QALYs, life-years and a custom outcome does not convert numerical values. Review all direct payoffs, including adverse-event losses, after changing the outcome.</p></section></div>';
   }
   function resultContent(){const p=state.project,r=state.result;let text='<div class="content-header"><div><h2>Model results</h2></div><div class="content-tools"><button class="btn small primary" data-action="export-menu">Export outputs</button><button class="btn small" data-action="export">CSV tables</button><button class="btn small" data-action="print">Print / PDF</button></div></div>'+notice()+'<div class="print-only print-heading"><h1>'+esc(p.name)+'</h1><p>'+esc(p.type==='markov'?'Markov cohort model':isHybrid(p)?'Combined decision tree and Markov':'Decision tree')+' · '+esc(p.settings.currency)+' · '+esc(outcome())+' · WTP '+fmt(Number(p.settings.wtp),0)+'</p></div>';
@@ -922,7 +924,17 @@
       return;
     }
     if(action==='clone-node'){const entry=selectedNode();if(!entry.parent)return;commit(()=>{const n=duplicateTree(entry.node);n.name+=' copy';n.prob='0';entry.parent.children.push(n);state.nodeId=n.id;});return;}
-    if(action==='delete-node'){const entry=selectedNode();if(!entry.parent||!confirm('Delete this branch and all its descendants? You can undo this change.'))return;commit(()=>{entry.parent.children=entry.parent.children.filter(n=>n.id!==entry.node.id);state.nodeId=entry.parent.id;});return;}
+    if (action==='delete-node' || action==='merge-outcome') {
+      const {parent,node}=selectedNode();
+      const keepPayoff=action==='merge-outcome';
+      if (!parent || (keepPayoff && !window.Pathways.canMergeOutcome(parent,node))) return;
+      if (!confirm(window.Pathways.deleteBranchPrompt(parent,node,keepPayoff))) return;
+      commit(()=>{
+        window.Pathways.deleteBranch(parent,node,keepPayoff);
+        state.nodeId=parent.id;
+      });
+      return;
+    }
     if(action==='cancel-psa'){state.cancelPSA=true;notify('Stopping the PSA run…');return;}
     if(action==='owsa'){const result=run(false);if(!result?.valid)return;if(state.comparatorId===state.targetId){state.errors=['Select two different strategies for incremental sensitivity analysis.'];render();return;}try{const parameterNames=state.sensitivityParams===null?state.project.parameters.filter(q=>rangeStatus(q)!=='missing').map(q=>q.name):state.sensitivityParams;state.owsa=window.ModelEngine.oneway(state.project,{comparatorId:state.comparatorId,targetId:state.targetId,parameterNames,points:21,wtp:Number(state.project.settings.wtp)});state.errors=state.owsa.errors||[];state.warnings=state.owsa.warnings||[];render();if(state.owsa.valid)notify('One-way sensitivity analysis completed.');}catch(e){state.errors=[e.message];render();}return;}
     if(action==='psa'){
