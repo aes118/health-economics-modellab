@@ -405,7 +405,7 @@
   }
   function guideContent(){
     if(simpleView()) return '<div class="content-header"><h2>Model guide</h2></div>'+
-      '<section class="card"><h3>Decision tree</h3><p>The initial square connects all strategies. Select any event to edit its branch. Enter branch probabilities as percentages. The outcomes at each chance event must total 100%. For a terminal outcome, enter its cost and health outcome on the same row. Add branch creates another outcome at this event. Add chance event continues one branch. Select Roll back tree to see the payoffs and preferred choice.</p></section>'+
+      '<section class="card"><h3>Decision tree</h3><p>The initial square connects all strategies. Select any event to edit its branch. Enter branch probabilities as percentages. The outcomes at each chance event must total 100%. For a terminal outcome, enter its cost and health outcome on the same row. Add branch creates another outcome at this event. Add chance event continues one branch. Open Results to see the payoffs and preferred choice.</p></section>'+
       '<section class="card"><h3>Markov model</h3><p>Set the number of cycles and their length. In the state table, enter the starting share, cost per cycle and utility. Each transition row describes where people go in one cycle and must total 100%. Select a state or arrow on the diagram to find its entry.</p></section>'+
       '<section class="card"><h3>Decision tree + Markov</h3><p>Start with a decision between strategies such as lifestyle alone and lifestyle plus treatment. Each arm can lead directly to its own cohort. Select a cohort to edit its states and transitions. The strategy and pathway identify the cohort you are editing.</p></section>'+
       '<section class="card"><h3>Results and saving</h3><p>Open <strong>Results</strong> to calculate the expected cost and health outcome for each strategy. <strong>Save model JSON</strong> downloads an editable copy. Use <strong>Open model</strong> to reopen it later.</p></section>';
@@ -835,15 +835,6 @@
     if(action==='convert-hybrid'){if(state.project.type!=='markov'||state.branchContext)return;const converted=window.ModelTemplates.asDecisionMarkov(state.project);const before=JSON.stringify(state.project);installProject(converted);state.history=[before];notify('The cohort now follows an explicit initial decision. Add chance events or other options in the tree builder.');return;}
     if(action==='export-menu')return chooseExport();if(action?.startsWith('export-file-'))return exportFile(action.slice(12));
     if(action==='copy-acknowledgement')return copyAcknowledgement(button.dataset.copyTarget);
-    if(action==='roll-back'){
-      const r=run(true);
-      if(r?.valid){
-        const panel=$('[data-tree-rollback]')?.closest('[role="tabpanel"]');
-        const tab=panel && document.getElementById(panel.getAttribute('aria-labelledby'));
-        if(tab){tab.click();tab.focus();}
-      }
-      return;
-    }
     if(action==='new')return chooseNew();if(action==='wizard')return launchWizard(state.project,false);if(action==='examples')return chooseExamples();if(action==='save')return downloadModel();if(action==='import')return $('#import-file').click();if(action==='run')return run(true);if(action==='export')return exportTables();if(action==='print'){if(state.stale){notify('Run the current model before printing.');return;}if(!['results','sensitivity'].includes(state.tab)){state.tab='results';render();}setTimeout(()=>window.print(),100);return;}
     if(action==='undo'||action==='redo') {
       const from=action==='undo'?state.history:state.future;

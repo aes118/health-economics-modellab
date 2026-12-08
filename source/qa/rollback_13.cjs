@@ -32,7 +32,12 @@ async function main() {
         ModelLab.setProject(model);
       },wtp);
     }
-    async function rollback(){await button('Roll back tree').click();assert.equal(await rb.isVisible(),true);}
+    async function rollback(){
+      assert.equal(await button('Roll back tree').count(),0);
+      await button('Results').click();
+      assert.equal(await page.getByRole('tab',{name:'Pathways'}).getAttribute('aria-selected'),'true');
+      assert.equal(await rb.isVisible(),true);
+    }
     await load(200);
     assert.equal(await page.locator('.roll-root').count(),1);
     assert.deepEqual(await page.locator('.roll-card[data-pw-node] .roll-arm').allTextContents(),['Usual care','New care']);
@@ -47,7 +52,16 @@ async function main() {
     assert.match(await node('success').textContent(),/50%.*USD 115 · 1 QALY/);
     assert.match(await node('failure').textContent(),/50%.*USD 15 · 0 QALYs/);
     assert.equal(await rb.locator('[data-choice]').count(),1);
+    await page.getByRole('tab',{name:'Economic comparison'}).click();
+    assert.equal(await rb.isVisible(),false);
+    await button('Build model').click();await rollback();
     if(process.env.MODELLAB_TREE_PROOF)await rb.screenshot({path:process.env.MODELLAB_TREE_PROOF});
+    await button('Build model').click();
+    await page.locator('[data-pw-node="success"]').nth(1).click();
+    await page.getByLabel('Cost for Success').fill('110');
+    await rollback();
+    assert.match(await node('root',1).textContent(),/USD 103 .* 0.8 QALYs/);
+    assert.match(await node('success',1).textContent(),/USD 125 .* 1 QALY/);
     for(const [threshold,winners] of [[0,['Usual care']],[100,['Usual care','New care']]]){
       await button('Build model').click();await load(threshold);await rollback();
       const seen=await rb.locator('.roll-highlight > .roll-card .roll-arm').allTextContents();
@@ -68,7 +82,7 @@ async function main() {
     assert.match(await node('failure').textContent(),/Tied/);
     await button('Build model').click();
     await page.evaluate(()=>{const p=ModelLab.getProject();p.strategies[1].tree.children[0].prob='';ModelLab.setProject(p);});
-    await button('Roll back tree').click();
+    await button('Results').click();
     assert.equal(await rb.count(),0);assert.match(await page.locator('main').innerText(),/enter the probability/i);
     console.log('PASS nested decision ties, incomplete input and absence of stale rollback');
 
@@ -78,6 +92,7 @@ async function main() {
     assert.equal(await rb.locator('[data-roll-node]').count(),2);
     await page.evaluate(()=>ModelLab.setProject(ModelTemplates.get('hiv_monotherapy')));
     await page.locator('.main-nav [data-tab="results"]').click();
+    assert.equal(await page.getByRole('tab',{name:'Expected outcomes'}).getAttribute('aria-selected'),'true');
     const standalone=await page.evaluate(()=>ModelLab.getResult().results.map(r=>[r.cost,r.effect]));
     assert.equal(standalone.length,1);assert.deepEqual(hybrid[0],standalone[0]);
     assert.ok(Math.abs(hybrid[1][0]-50553.807559)<0.00001);

@@ -4,7 +4,7 @@ ModelLab is a free, offline teaching tool created by Anderson E. Stanciole. Stud
 
 **[Download ModelLab](https://github.com/aes118/health-economics-modellab/raw/refs/heads/main/Health_Economics_ModelLab.html)** and open the HTML file in a desktop browser. The single file includes the application, examples, chart downloads and Excel and PowerPoint exports.
 
-Current release: **0.13** · [Worked student guide](ModelLab_Student_Guide_v0_13.md) · [Changes and verification](ModelLab_Release_Notes_v0_13.md)
+Current release: **0.13.1** · [Worked student guide](ModelLab_Student_Guide_v0_13.md) · [Changes and verification](ModelLab_Release_Notes_v0_13.md)
 
 ### Start a class exercise
 
@@ -14,11 +14,11 @@ The two tree modes use the **Strategy** selector at the top of **Build model**. 
 
 | Model | First steps |
 | --- | --- |
-| **Decision tree** | Select an event in the tree showing all strategies. Use **Roll back tree** to see outcome payoffs and the preferred choice. Edit its branches and their probabilities in the table below. Enter costs and health outcomes for endpoints. |
+| **Decision tree** | Select an event in the tree showing all strategies. Edit its branches and their probabilities in the table below. Enter costs and health outcomes for endpoints. |
 | **Markov model** | Start with one cohort. Enter each state's starting share, cost per cycle and utility in the state table. Edit the transition probabilities below it. |
 | **Decision tree + Markov** | Compare treatment strategies, with one cohort on each arm. Select the relevant cohort. Its state and transition tables appear on the same page as the tree. |
 
-Open **Results** to compare strategies. **Save model JSON** keeps an editable copy that you can reopen with **Open model**. For named parameters and formulas, open the full editor from model settings.
+Open **Results** to see the rolled-back tree. Choose **Economic comparison** for the cost-effectiveness table. A standalone cohort opens on **Expected outcomes**. **Save model JSON** keeps an editable copy that you can reopen with **Open model**. For named parameters and formulas, open the full editor from model settings.
 
 [Download the worked decision tree (JSON)](https://github.com/aes118/health-economics-modellab/raw/refs/heads/main/examples/symptom_follow_up_tree.json) and choose **Open model** to explore the two symptom follow-up pathways.
 

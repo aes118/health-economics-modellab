@@ -786,7 +786,30 @@ select[data-scope="node"][data-field="type"] option[value="markov"]{color:var(--
   max-width: 40rem;
 }
 .simple-strategies {
+  align-items: flex-end;
   margin-bottom: 1rem;
+}
+.simple-strategies > label {
+  min-width: 0;
+  max-width: min(100%, 28rem);
+}
+#simple-strategy {
+  display: block;
+  width: 100%;
+}
+.simple-arm-settings > summary {
+  min-height: 40px;
+  align-content: center;
+}
+@media (max-width: 600px) {
+  .simple-strategies {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto;
+    justify-content: start;
+  }
+  .simple-arm-settings {
+    grid-column: 1 / -1;
+  }
 }
 .examples-gallery {
   display: grid;
@@ -870,8 +893,6 @@ select[data-scope="node"][data-field="type"] option[value="markov"]{color:var(--
 .schedule-dialog label{display:grid;gap:4px;margin:10px 0}
 
 /* One decision at the left; nested lists are the outgoing branches of each node. */
-.roll-title {display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.5rem}
-.roll-title h3 {margin:0}
 .roll-scroll {max-width:100%;max-height:65vh;overflow:auto;padding:.35rem .25rem .6rem;overscroll-behavior:contain}
 .roll-tree,.roll-tree ul {list-style:none;margin:0;padding:0}
 .roll-tree {width:max-content;min-width:min(100%,24rem)}
@@ -2684,7 +2705,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       (winnerIds.size===1 ? esc(winner.name) : winnerIds.size+' strategies tied')+'</strong>' : '';
     const root='<div class="roll-card roll-root"><span class="roll-caption">'+icon('decision')+'Choose strategy</span>'+winningName+rootPayoff+'</div>';
     const diagram='<div class="roll-scroll" tabindex="0" role="region" aria-label="'+(result?'Rolled-back decision tree':'Decision tree for all strategies')+'"><ul class="roll-tree"><li>'+root+'<ul>'+project.strategies.map(armTree).join('')+'</ul></li></ul></div>';
-    if (!result) return '<div class="roll-title"><h3>Decision tree</h3><button type="button" class="btn small" data-action="roll-back">Roll back tree</button></div>'+diagram;
+    if (!result) return '<h3>Decision tree</h3>'+diagram;
     const threshold=num(result.settings.wtp,4)+' '+cur+' per '+outcomeUnit(project);
     return '<section data-tree-rollback><h3>Tree rollback</h3><p class="chart-note">Read from the outcomes back to the decision. Each payoff includes earlier costs and outcomes on that path. Chance nodes average their branches by probability. At '+esc(threshold)+', the preferred choice maximises net monetary benefit (outcome × threshold − cost).</p>'+diagram+'</section>';
   }
@@ -2701,7 +2722,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const directCohorts=project.type==='markov' || project.strategies.every(strategy=>strategy.tree?.type==='markov');
     const patients=options.student || directCohorts ? patientSeries(project,results) : [];
     const detailedViews=!options.student;
-    if (options.student && project.type==='tree') panels.push({label:'Pathways',html:studentTree(project,{result})+(directCohorts?'':studentPathways(project,results))});
     if(patients.length)panels.push({label:'Patient counts',html:patientPanel(patients)});
     const comparator=results.find(r=>r.id===result.comparatorId)||results[0],currentWTP=result.settings?.wtp??project.settings.wtp;
     const settings = result.settings || project.settings;
@@ -2748,6 +2768,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const economics={economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html};
     if (options.economicFirst) panels.unshift(economics);
     else panels.push(economics);
+    if (options.student && project.type==='tree') panels.unshift({label:'Pathways',html:studentTree(project,{result})+(directCohorts?'':studentPathways(project,results))});
     html='';
     if(detailedViews && project.type==='markov') {
       html+=markovResultsHTML(project,results);
@@ -3949,12 +3970,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 (function (global) {
   'use strict';
   global.ModelLabLegal = Object.freeze({
-  "version": "0.13",
+  "version": "0.13.1",
   "creator": "Anderson E. Stanciole",
   "year": 2026,
   "appName": "Health Economics ModelLab",
-  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.13) [Computer software].",
-  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.13), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
+  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.13.1) [Computer software].",
+  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.13.1), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
   "purpose": "Developed by Anderson E. Stanciole for academic teaching and student projects in health economics. Students and other users are encouraged to continue using, adapting and sharing ModelLab beyond the course.",
   "permissions": "You may use, modify and share the tool for academic, research, professional and commercial purposes under the licences below. Its educational purpose does not limit these permissions.",
   "disclaimer": [
@@ -6180,7 +6201,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function guideContent(){
     if(simpleView()) return '<div class="content-header"><h2>Model guide</h2></div>'+
-      '<section class="card"><h3>Decision tree</h3><p>The initial square connects all strategies. Select any event to edit its branch. Enter branch probabilities as percentages. The outcomes at each chance event must total 100%. For a terminal outcome, enter its cost and health outcome on the same row. Add branch creates another outcome at this event. Add chance event continues one branch. Select Roll back tree to see the payoffs and preferred choice.</p></section>'+
+      '<section class="card"><h3>Decision tree</h3><p>The initial square connects all strategies. Select any event to edit its branch. Enter branch probabilities as percentages. The outcomes at each chance event must total 100%. For a terminal outcome, enter its cost and health outcome on the same row. Add branch creates another outcome at this event. Add chance event continues one branch. Open Results to see the payoffs and preferred choice.</p></section>'+
       '<section class="card"><h3>Markov model</h3><p>Set the number of cycles and their length. In the state table, enter the starting share, cost per cycle and utility. Each transition row describes where people go in one cycle and must total 100%. Select a state or arrow on the diagram to find its entry.</p></section>'+
       '<section class="card"><h3>Decision tree + Markov</h3><p>Start with a decision between strategies such as lifestyle alone and lifestyle plus treatment. Each arm can lead directly to its own cohort. Select a cohort to edit its states and transitions. The strategy and pathway identify the cohort you are editing.</p></section>'+
       '<section class="card"><h3>Results and saving</h3><p>Open <strong>Results</strong> to calculate the expected cost and health outcome for each strategy. <strong>Save model JSON</strong> downloads an editable copy. Use <strong>Open model</strong> to reopen it later.</p></section>';
@@ -6610,15 +6631,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(action==='convert-hybrid'){if(state.project.type!=='markov'||state.branchContext)return;const converted=window.ModelTemplates.asDecisionMarkov(state.project);const before=JSON.stringify(state.project);installProject(converted);state.history=[before];notify('The cohort now follows an explicit initial decision. Add chance events or other options in the tree builder.');return;}
     if(action==='export-menu')return chooseExport();if(action?.startsWith('export-file-'))return exportFile(action.slice(12));
     if(action==='copy-acknowledgement')return copyAcknowledgement(button.dataset.copyTarget);
-    if(action==='roll-back'){
-      const r=run(true);
-      if(r?.valid){
-        const panel=$('[data-tree-rollback]')?.closest('[role="tabpanel"]');
-        const tab=panel && document.getElementById(panel.getAttribute('aria-labelledby'));
-        if(tab){tab.click();tab.focus();}
-      }
-      return;
-    }
     if(action==='new')return chooseNew();if(action==='wizard')return launchWizard(state.project,false);if(action==='examples')return chooseExamples();if(action==='save')return downloadModel();if(action==='import')return $('#import-file').click();if(action==='run')return run(true);if(action==='export')return exportTables();if(action==='print'){if(state.stale){notify('Run the current model before printing.');return;}if(!['results','sensitivity'].includes(state.tab)){state.tab='results';render();}setTimeout(()=>window.print(),100);return;}
     if(action==='undo'||action==='redo') {
       const from=action==='undo'?state.history:state.future;

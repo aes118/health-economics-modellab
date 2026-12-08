@@ -31,6 +31,27 @@ async function main() {
       await tile.click();
       await page.waitForFunction(id=>ModelLab.getProject().id===id,id);
     };
+    async function checkStrategyBarLayout() {
+      const add = bar.getByRole('button',{name:'Add strategy',exact:true});
+      const settings = bar.locator('summary');
+      for (const width of [1280, 768, 600, 390, 320]) {
+        await page.setViewportSize({width,height:850});
+        const [selectBox,buttonBox,settingsBox] = await Promise.all(
+          [selector,add,settings].map(control=>control.boundingBox())
+        );
+        assert.ok(Math.abs(selectBox.y-buttonBox.y)<=1,'Control tops at '+width);
+        assert.ok(Math.abs(selectBox.height-buttonBox.height)<=1,'Control heights at '+width);
+        assert.ok(selectBox.x+selectBox.width<=buttonBox.x,'Control overlap at '+width);
+        assert.ok(buttonBox.x+buttonBox.width<=width,'Button outside viewport at '+width);
+        if(width>600) {
+          assert.ok(Math.abs(settingsBox.y+settingsBox.height/2-buttonBox.y-buttonBox.height/2)<=1,'Settings alignment at '+width);
+        } else {
+          assert.ok(settingsBox.y>=buttonBox.y+buttonBox.height,'Settings should wrap at '+width);
+          assert.ok(Math.abs(settingsBox.x-selectBox.x)<=1,'Settings left edge at '+width);
+        }
+      }
+      await page.setViewportSize({width:1280,height:850});
+    }
     async function run() {
       await nav('results').click();
       const r=await page.evaluate(()=>ModelLab.getResult());
@@ -78,6 +99,7 @@ async function main() {
       await loadExample(id);
       const p=await model();
       assert.equal(await bar.count(),1);
+      await checkStrategyBarLayout();
       assert.equal(await page.locator('[data-pw-strategy]').count(),0);
       assert.deepEqual(await nav('build').innerText(),'Build model');
       assert.deepEqual(await page.locator('.main-nav [data-tab]').allTextContents(),['Build model','Results']);

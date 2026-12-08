@@ -558,7 +558,7 @@
       (winnerIds.size===1 ? esc(winner.name) : winnerIds.size+' strategies tied')+'</strong>' : '';
     const root='<div class="roll-card roll-root"><span class="roll-caption">'+icon('decision')+'Choose strategy</span>'+winningName+rootPayoff+'</div>';
     const diagram='<div class="roll-scroll" tabindex="0" role="region" aria-label="'+(result?'Rolled-back decision tree':'Decision tree for all strategies')+'"><ul class="roll-tree"><li>'+root+'<ul>'+project.strategies.map(armTree).join('')+'</ul></li></ul></div>';
-    if (!result) return '<div class="roll-title"><h3>Decision tree</h3><button type="button" class="btn small" data-action="roll-back">Roll back tree</button></div>'+diagram;
+    if (!result) return '<h3>Decision tree</h3>'+diagram;
     const threshold=num(result.settings.wtp,4)+' '+cur+' per '+outcomeUnit(project);
     return '<section data-tree-rollback><h3>Tree rollback</h3><p class="chart-note">Read from the outcomes back to the decision. Each payoff includes earlier costs and outcomes on that path. Chance nodes average their branches by probability. At '+esc(threshold)+', the preferred choice maximises net monetary benefit (outcome × threshold − cost).</p>'+diagram+'</section>';
   }
@@ -575,7 +575,6 @@
     const directCohorts=project.type==='markov' || project.strategies.every(strategy=>strategy.tree?.type==='markov');
     const patients=options.student || directCohorts ? patientSeries(project,results) : [];
     const detailedViews=!options.student;
-    if (options.student && project.type==='tree') panels.push({label:'Pathways',html:studentTree(project,{result})+(directCohorts?'':studentPathways(project,results))});
     if(patients.length)panels.push({label:'Patient counts',html:patientPanel(patients)});
     const comparator=results.find(r=>r.id===result.comparatorId)||results[0],currentWTP=result.settings?.wtp??project.settings.wtp;
     const settings = result.settings || project.settings;
@@ -622,6 +621,7 @@
     const economics={economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html};
     if (options.economicFirst) panels.unshift(economics);
     else panels.push(economics);
+    if (options.student && project.type==='tree') panels.unshift({label:'Pathways',html:studentTree(project,{result})+(directCohorts?'':studentPathways(project,results))});
     html='';
     if(detailedViews && project.type==='markov') {
       html+=markovResultsHTML(project,results);

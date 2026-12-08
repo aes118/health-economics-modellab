@@ -1,3 +1,9 @@
+# ModelLab 0.13.1
+
+8 December 2026
+
+Open **Results** in either tree mode to see the rolled-back tree, branch payoffs and preferred strategy. **Economic comparison** is available beside **Pathways**. The separate **Roll back tree** button has been removed. Standalone Markov models still open **Expected outcomes**. In both tree modes, the strategy dropdown and Add strategy button align on the same row. Strategy settings moves below them on small screens.
+
 # ModelLab 0.13
 
 8 December 2026 · Anderson E. Stanciole

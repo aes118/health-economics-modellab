@@ -99,6 +99,8 @@ async function main() {
     console.log('PASS rejected edits survive navigation and save, incomplete JSON opens for repair');
 
     await openExample('procedure_follow_up');await nav('results');
+    await page.getByRole('tab',{name:'Economic comparison',exact:true}).click();
+    await page.getByRole('tab',{name:'Economic comparison',exact:true}).click();
     const labels=await page.locator('.chart-card').filter({has:page.getByRole('heading',{name:'Cost-effectiveness comparison',exact:true})}).locator('svg text').evaluateAll(els=>els.filter(e=>e.getAttribute('text-anchor')==='middle'&&e.getAttribute('fill')==='#597080').map(e=>e.textContent));
     assert.ok(labels.length>=3);assert.equal(new Set(labels).size,labels.length);
     await page.getByRole('tab',{name:'Patient counts',exact:true}).click();

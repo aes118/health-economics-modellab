@@ -316,7 +316,30 @@
   max-width: 40rem;
 }
 .simple-strategies {
+  align-items: flex-end;
   margin-bottom: 1rem;
+}
+.simple-strategies > label {
+  min-width: 0;
+  max-width: min(100%, 28rem);
+}
+#simple-strategy {
+  display: block;
+  width: 100%;
+}
+.simple-arm-settings > summary {
+  min-height: 40px;
+  align-content: center;
+}
+@media (max-width: 600px) {
+  .simple-strategies {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto;
+    justify-content: start;
+  }
+  .simple-arm-settings {
+    grid-column: 1 / -1;
+  }
 }
 .examples-gallery {
   display: grid;
@@ -400,8 +423,6 @@
 .schedule-dialog label{display:grid;gap:4px;margin:10px 0}
 
 /* One decision at the left; nested lists are the outgoing branches of each node. */
-.roll-title {display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.5rem}
-.roll-title h3 {margin:0}
 .roll-scroll {max-width:100%;max-height:65vh;overflow:auto;padding:.35rem .25rem .6rem;overscroll-behavior:contain}
 .roll-tree,.roll-tree ul {list-style:none;margin:0;padding:0}
 .roll-tree {width:max-content;min-width:min(100%,24rem)}

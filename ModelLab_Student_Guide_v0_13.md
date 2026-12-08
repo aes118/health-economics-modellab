@@ -1,4 +1,4 @@
-# ModelLab student guide · 0.13
+# ModelLab student guide · 0.13.1
 
 Download **Health_Economics_ModelLab.html** and open it in a desktop browser. **Start a model** offers three choices. **Examples** offers two featured exercises for each choice. In tree models, the **Strategy** selector chooses the strategy you are editing. **Add strategy** copies the selected arm. Set its name and one-off cost under **Strategy settings**. A standalone Markov model opens directly on the state table.
 
@@ -21,9 +21,9 @@ For lifestyle alone versus lifestyle plus GLP-1, draw one choice with two arms. 
 
 ## Roll back the decision
 
-Select **Roll back tree** in Build model, or **Results → Pathways**. Read from the endpoints towards the initial decision. Each endpoint shows the total discounted cost and outcome along that path, including any initial strategy cost. At a chance event, multiply each branch payoff by its conditional probability and add the products. At a decision, the model compares net monetary benefit (expected outcome × willingness to pay − expected cost). Only decisions receive preference markers. At a tied internal decision the diagram identifies the branch used for the numerical total.
+Open **Results**. Both tree models open on **Pathways**, with the rolled-back tree visible. Select **Economic comparison** for the cost-effectiveness table. Read from the endpoints towards the initial decision. Each endpoint shows the total discounted cost and outcome along that path, including any initial strategy cost. At a chance event, multiply each branch payoff by its conditional probability and add the products. At a decision, the model compares net monetary benefit (expected outcome × willingness to pay − expected cost). Only decisions receive preference markers. At a tied internal decision the diagram identifies the branch used for the numerical total.
 
-In the example above, the first strategy costs USD 50 and produces 0.50 QALYs. The second costs USD 80 and produces 0.80 QALYs. At USD 100 per QALY they tie. Below that threshold the first is preferred, and above it the second is preferred. Change **Model settings → Willingness to pay per QALY** and roll back again. The comparator determines how differences are reported. The preference marker considers every strategy.
+In the example above, the first strategy costs USD 50 and produces 0.50 QALYs. The second costs USD 80 and produces 0.80 QALYs. At USD 100 per QALY they tie. Below that threshold the first is preferred, and above it the second is preferred. Change **Model settings → Willingness to pay per QALY** and open **Results** again. The comparator determines how differences are reported. The preference marker considers every strategy.
 
 ## Follow a Markov cohort
 
