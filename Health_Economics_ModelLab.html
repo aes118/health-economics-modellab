@@ -3991,12 +3991,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 (function (global) {
   'use strict';
   global.ModelLabLegal = Object.freeze({
-  "version": "0.13.3",
+  "version": "0.13.4",
   "creator": "Anderson E. Stanciole",
   "year": 2026,
   "appName": "Health Economics ModelLab",
-  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.13.3) [Computer software].",
-  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.13.3), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
+  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.13.4) [Computer software].",
+  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.13.4), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
   "purpose": "Developed by Anderson E. Stanciole for academic teaching and student projects in health economics. Students and other users are encouraged to continue using, adapting and sharing ModelLab beyond the course.",
   "permissions": "You may use, modify and share the tool for academic, research, professional and commercial purposes under the licences below. Its educational purpose does not limit these permissions.",
   "disclaimer": [
@@ -4898,6 +4898,54 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return wrapper;
   }
 
+  function canMergeOutcome(parent, node) {
+    if (node?.type !== 'terminal' || node.children?.length ||
+        parent?.children?.length !== 1 || parent.children[0] !== node) return false;
+    // Parameter-dependent values may change in sensitivity analyses.
+    const numericLiteral = (value, expected) =>
+      /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(value).trim()) && Number(value) === expected;
+    const zero = value => value == null || String(value).trim() === '' ||
+      numericLiteral(value, 0);
+    const probability = String(node.prob ?? '').trim();
+    const deterministic = parent.type === 'decision' || (parent.type === 'chance' &&
+      (probability.toLowerCase() === 'auto' || numericLiteral(probability, 1)));
+    return deterministic && zero(parent.cost) && zero(parent.effect);
+  }
+
+  function deleteBranchPrompt(parent, node, keepPayoff = false) {
+    if (keepPayoff) return 'Remove “'+node.name+'” and keep its payoff on “'+parent.name+'”? The parent becomes the outcome, with the same cost, health outcome, timing and pathway label. You can undo this change.';
+    let message = 'Delete “'+node.name+'”';
+    if (node.children?.length) message += ' and all boxes below it';
+    message += '? ';
+    if (node.type === 'markov') message += 'This removes its Markov cohort and payoff. ';
+    else message += 'This removes the payoff on the deleted '+(node.children?.length ? 'branch. ' : 'box. ');
+    if (parent.children.length === 1) message += '“'+parent.name+'” becomes an outcome and keeps its own cost and outcome. ';
+    else if (parent.type === 'chance' && parent.children.length === 2) message += 'The remaining branch will have 100% probability. ';
+    return message+'You can undo this change.';
+  }
+
+  function deleteBranch(parent, node, keepPayoff = false) {
+    if (!parent || !['chance','decision'].includes(parent.type)) return false;
+    const index = parent.children?.indexOf(node) ?? -1;
+    if (index < 0 || (keepPayoff && !canMergeOutcome(parent, node))) return false;
+    parent.children.splice(index, 1);
+    if (parent.children.length === 0) {
+      parent.type = 'terminal';
+      // Events use their direct effect even when an imported record has a dormant utility payoff.
+      parent.payoffMode = 'direct';
+      if (keepPayoff) {
+        for (const field of ['cost','effect','time','payoffMode','utility','years','pathway']) {
+          if (Object.hasOwn(node, field)) parent[field] = node[field];
+          else delete parent[field];
+        }
+      }
+    } else if (parent.type === 'chance' && parent.children.length === 1) {
+      const survivor = parent.children[0];
+      if (String(survivor.prob).trim().toLowerCase() !== 'auto') survivor.prob = '1';
+    }
+    return true;
+  }
+
   function mount(host, project, options = {}) {
     if (!host || project?.type !== 'tree' || !project.strategies?.length) return null;
     const simple = options.simple === true;
@@ -4988,10 +5036,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       return node.name;
     }
     function outlineHTML() {
-      if (simple) return global.ModelCharts.studentTree(current,{strategyId,nodeId,probabilities,displayName});
+      if (simple) return global.ModelCharts.studentTree(current,{strategyId,nodeId,probabilities,displayName})+
+        '<div data-pw-tree-actions><div class="simple-actions"><strong data-pw-action-name></strong> '+
+        button('delete-branch','Delete selected box','danger')+
+        '<span data-pw-merge-action>'+button('merge-outcome','Merge outcome into parent')+'</span></div></div>';
       return '<h3>Branch outline</h3><p class="pw-note">Select a node to edit it. The lines connect each event or decision to its branches.</p>'+
         '<div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Branches for '+escape(strategy().name)+'">'+
         branchRow(strategy().tree,null,null)+'</ul></div>';
+    }
+
+    function syncTreeActions() {
+      const controls = host.querySelector('[data-pw-tree-actions]');
+      if (!controls) return;
+      const {node, parent} = selected();
+      controls.hidden = !parent;
+      if (!parent) return;
+      controls.querySelector('[data-pw-action-name]').textContent = node.name;
+      const merge = controls.querySelector('[data-pw-merge-action]');
+      merge.hidden = !canMergeOutcome(parent,node);
+      if (!merge.hidden) merge.querySelector('button').textContent = 'Merge outcome into '+parent.name;
     }
     function strategyControls() {
       return '<div class="pw-strategies"><h2>Strategies</h2><div class="pw-tabs" aria-label="Select a strategy">'+
@@ -5044,7 +5107,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         group(n)+rewards+actions+
         (parent?'<details data-pw-details="manage"><summary>Manage this branch</summary>'+
          button('add-sibling',parent.type==='decision'?'Add another option here':'Add another branch here')+
-         ((parent.children||[]).length>1?button('delete-branch','Remove this branch','quiet'):'')+'</details>':'');
+         button('delete-branch','Delete selected box','danger')+
+         (canMergeOutcome(parent,n)?button('merge-outcome','Merge outcome into '+parent.name):'')+'</details>':'');
     }
     function mountCohort() {
       const container=host.querySelector('[data-pw-cohort]');
@@ -5071,6 +5135,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     function drawOutline() {
       host.querySelector('[data-pw-outline]').innerHTML=outlineHTML();
       indexRows();
+      syncTreeActions();
     }
     function render() {
       reindex();
@@ -5080,6 +5145,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         '<section class="pw-card pw-inspector'+(simple?' simple-inputs':'')+'" data-pw-inspector>'+detailHTML()+'</section></div>'+
         '<p role="status" aria-live="polite" class="pw-feedback">'+escape(notice)+'</p></section>';
       indexRows();
+      syncTreeActions();
       mountCohort();
       host.querySelectorAll('[data-pw-details]').forEach(el=>{if (opened.has(el.dataset.pwDetails)) el.open=true;});
     }
@@ -5096,6 +5162,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         treeButtons.get(previous)?.setAttribute('aria-pressed','false');
         treeButtons.get(nodeId)?.setAttribute('aria-pressed','true');
+        syncTreeActions();
         host.querySelector('[data-pw-inspector]').innerHTML=detailHTML();
         mountCohort();
         host.querySelector('.pw-feedback').textContent='';
@@ -5137,6 +5204,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const item=strategyField ? st : nodes(st.tree).get(owner).node;
       item[prop]=raw;
       if (!apply(next,strategyId,nodeId,false)) {input.value=old[prop];return;}
+      syncTreeActions();
       if (simple && prop!=='name') {
         input.dataset.originalDisplay=input.value;
         input.removeAttribute('title');
@@ -5217,11 +5285,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           parent.type==='chance' && parent.children.length ? '0':'1');
         parent.children.push(nextNode);
         if (simple) nextNode=parent;
-      } else if (action==='delete-branch') {
-        if (!rec.parent || rec.parent.children.length<2 || !global.confirm('Remove '+n.name+' and everything after it?')) return;
+      } else if (action==='delete-branch' || action==='merge-outcome') {
+        const keepPayoff=action==='merge-outcome';
+        if (!rec.parent || (keepPayoff && !canMergeOutcome(rec.parent,n)) ||
+            !global.confirm(deleteBranchPrompt(rec.parent,n,keepPayoff))) return;
+        if (!deleteBranch(rec.parent,n,keepPayoff)) return;
         nextNode=rec.parent;
-        nextNode.children=nextNode.children.filter(child=>child.id!==n.id);
-        if (nextNode.type==='chance' && nextNode.children.length===1) nextNode.children[0].prob='1';
       } else if (action==='split-chance' || action==='split-decision') {
         const type=action==='split-chance'?'chance':'decision';
         if (n.type==='terminal') nextNode=splitTerminal(n,type);
@@ -5269,6 +5338,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (event.key==='Enter' && event.target.matches('[data-pw-field]') && !event.isComposing) {
         event.preventDefault();change(event.target);return;
       }
+      if (event.key==='Delete' && event.target.matches('[data-pw-node]') && !event.repeat &&
+          !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        const sid=event.target.dataset.pwArm || strategyId, nid=event.target.dataset.pwNode;
+        if (sid!==strategyId || nid!==nodeId) choose(sid,nid);
+        if (selected()?.parent) structural('delete-branch');
+        return;
+      }
       if (!event.target.matches('[data-pw-node]') || !['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       const ids=Array.from(treeButtons.keys()), i=ids.indexOf(nodeId);
       const targets={ArrowDown:ids[i+1],ArrowUp:ids[i-1],ArrowLeft:selected().parent?.id,
@@ -5278,7 +5355,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     render();
     return {getProject:()=>current,getSelection:()=>({strategyId,nodeId})};
   }
-  global.Pathways={mount};
+  global.Pathways={mount,canMergeOutcome,deleteBranchPrompt,deleteBranch};
 })(typeof window==='undefined' ? globalThis : window);
 
 </script>
@@ -5816,11 +5893,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (node.type === 'terminal' && hybrid) actions += button('attach-cohort', 'Add Markov cohort');
     if (node.type === 'terminal') {
       actions += '<details data-pw-details="more"><summary>More branch actions</summary>' +
-        button('split-decision', 'Add decision') +
-        (parent?.children.length > 1 ? button('delete-branch', 'Remove branch') : '') + '</details>';
-    } else if (group && parent?.children.length > 1) {
-      actions += '<details data-pw-details="more"><summary>More branch actions</summary>' +
-        button('delete-branch', 'Remove branch') + '</details>';
+        button('split-decision', 'Add decision') + '</details>';
     }
     const nonzero = key => node[key] != null && String(node[key]).trim() !== '' && Number(node[key]) !== 0;
     let rewards = '';
@@ -6182,7 +6255,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       field((markov?'Additional entry ':'Incremental ')+outcome()+' at this node',n.effect,'class="mono" data-scope="node" data-field="effect"'))+
       '</div>'+(markov?markovBranchCard(n):'')+'<hr style="border:0;border-top:1px solid var(--line);margin:15px 0">'+(terminal?'<div class="split-leaf"><button class="btn small" data-action="split-terminal">Split into two outcomes</button><p class="help">Move this payoff to both new endpoints. Enter the new conditional probabilities and payoffs in Input tables.</p></div>':'')+(!markov?'<div class="field-label">Add a child</div><div class="node-actions">'+
       '<button class="btn small node-add node-type-chance" data-action="add-node" data-type="chance">'+nodeSymbol('chance')+'<span>+ Chance</span></button><button class="btn small node-add node-type-terminal" data-action="add-node" data-type="terminal">'+nodeSymbol('terminal')+'<span>+ Outcome</span></button><button class="btn small node-add node-type-decision" data-action="add-node" data-type="decision">'+nodeSymbol('decision')+'<span>+ Decision</span></button>'+(hybrid?'<button class="btn small node-add node-type-markov" data-action="add-node" data-type="markov">'+nodeSymbol('markov')+'<span>+ Markov</span></button>':'')+'</div>':'')+
-      '<div class="node-actions" style="margin-top:8px"><button class="btn small" data-action="clone-node" '+(isRoot?'disabled':'')+'>Duplicate branch</button><button class="btn small danger" data-action="delete-node" '+(isRoot?'disabled':'')+'>Delete branch</button></div>'+
+      '<div class="node-actions" style="margin-top:8px"><button class="btn small" data-action="clone-node" '+(isRoot?'disabled':'')+'>Duplicate branch</button>'+
+      (window.Pathways.canMergeOutcome(entry.parent,n)?'<button class="btn small" data-action="merge-outcome">Merge outcome into '+esc(entry.parent.name)+'</button>':'')+
+      '<button class="btn small danger" data-action="delete-node" '+(isRoot?'disabled':'')+'>Delete selected box</button></div>'+
       '<p class="help">Node costs and effects accumulate along a path. Parent costs are paid once before subsequent branch outcomes.</p><p class="help"><strong>Outcome units:</strong> direct effects use the selected outcome units. Switching between QALYs, life-years and a custom outcome does not convert numerical values. Review all direct payoffs, including adverse-event losses, after changing the outcome.</p></section></div>';
   }
   function resultContent(){const p=state.project,r=state.result;let text='<div class="content-header"><div><h2>Model results</h2></div><div class="content-tools"><button class="btn small primary" data-action="export-menu">Export outputs</button><button class="btn small" data-action="export">CSV tables</button><button class="btn small" data-action="print">Print / PDF</button></div></div>'+notice()+'<div class="print-only print-heading"><h1>'+esc(p.name)+'</h1><p>'+esc(p.type==='markov'?'Markov cohort model':isHybrid(p)?'Combined decision tree and Markov':'Decision tree')+' · '+esc(p.settings.currency)+' · '+esc(outcome())+' · WTP '+fmt(Number(p.settings.wtp),0)+'</p></div>';
@@ -6766,7 +6841,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       return;
     }
     if(action==='clone-node'){const entry=selectedNode();if(!entry.parent)return;commit(()=>{const n=duplicateTree(entry.node);n.name+=' copy';n.prob='0';entry.parent.children.push(n);state.nodeId=n.id;});return;}
-    if(action==='delete-node'){const entry=selectedNode();if(!entry.parent||!confirm('Delete this branch and all its descendants? You can undo this change.'))return;commit(()=>{entry.parent.children=entry.parent.children.filter(n=>n.id!==entry.node.id);state.nodeId=entry.parent.id;});return;}
+    if (action==='delete-node' || action==='merge-outcome') {
+      const {parent,node}=selectedNode();
+      const keepPayoff=action==='merge-outcome';
+      if (!parent || (keepPayoff && !window.Pathways.canMergeOutcome(parent,node))) return;
+      if (!confirm(window.Pathways.deleteBranchPrompt(parent,node,keepPayoff))) return;
+      commit(()=>{
+        window.Pathways.deleteBranch(parent,node,keepPayoff);
+        state.nodeId=parent.id;
+      });
+      return;
+    }
     if(action==='cancel-psa'){state.cancelPSA=true;notify('Stopping the PSA run…');return;}
     if(action==='owsa'){const result=run(false);if(!result?.valid)return;if(state.comparatorId===state.targetId){state.errors=['Select two different strategies for incremental sensitivity analysis.'];render();return;}try{const parameterNames=state.sensitivityParams===null?state.project.parameters.filter(q=>rangeStatus(q)!=='missing').map(q=>q.name):state.sensitivityParams;state.owsa=window.ModelEngine.oneway(state.project,{comparatorId:state.comparatorId,targetId:state.targetId,parameterNames,points:21,wtp:Number(state.project.settings.wtp)});state.errors=state.owsa.errors||[];state.warnings=state.owsa.warnings||[];render();if(state.owsa.valid)notify('One-way sensitivity analysis completed.');}catch(e){state.errors=[e.message];render();}return;}
     if(action==='psa'){

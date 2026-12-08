@@ -1,5 +1,5 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.13.3 | Anderson E. Stanciole
+Quickstart | Version 0.13.4 | Anderson E. Stanciole
 
 OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.
@@ -23,6 +23,10 @@ pathway, select its endpoint and add a later event. Edit the cost and
 health outcome directly for each endpoint. For example, if 30% of people
 have persistent symptoms and 25% of that group need urgent care, 7.5%
 of the starting population needs urgent care.
+
+Select a box in the tree, then choose Delete selected box to remove its branch.
+If a single outcome holds the payoff for its parent, choose Merge outcome into
+the parent when offered to keep the cost and outcome formulas. Undo restores the edit.
 
 Results opens on the tree and shows each complete outcome payoff and the probability-weighted
 values at earlier events. Preferred marks the highest net monetary benefit

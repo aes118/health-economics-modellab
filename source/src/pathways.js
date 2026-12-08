@@ -62,6 +62,54 @@
     return wrapper;
   }
 
+  function canMergeOutcome(parent, node) {
+    if (node?.type !== 'terminal' || node.children?.length ||
+        parent?.children?.length !== 1 || parent.children[0] !== node) return false;
+    // Parameter-dependent values may change in sensitivity analyses.
+    const numericLiteral = (value, expected) =>
+      /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(value).trim()) && Number(value) === expected;
+    const zero = value => value == null || String(value).trim() === '' ||
+      numericLiteral(value, 0);
+    const probability = String(node.prob ?? '').trim();
+    const deterministic = parent.type === 'decision' || (parent.type === 'chance' &&
+      (probability.toLowerCase() === 'auto' || numericLiteral(probability, 1)));
+    return deterministic && zero(parent.cost) && zero(parent.effect);
+  }
+
+  function deleteBranchPrompt(parent, node, keepPayoff = false) {
+    if (keepPayoff) return 'Remove “'+node.name+'” and keep its payoff on “'+parent.name+'”? The parent becomes the outcome, with the same cost, health outcome, timing and pathway label. You can undo this change.';
+    let message = 'Delete “'+node.name+'”';
+    if (node.children?.length) message += ' and all boxes below it';
+    message += '? ';
+    if (node.type === 'markov') message += 'This removes its Markov cohort and payoff. ';
+    else message += 'This removes the payoff on the deleted '+(node.children?.length ? 'branch. ' : 'box. ');
+    if (parent.children.length === 1) message += '“'+parent.name+'” becomes an outcome and keeps its own cost and outcome. ';
+    else if (parent.type === 'chance' && parent.children.length === 2) message += 'The remaining branch will have 100% probability. ';
+    return message+'You can undo this change.';
+  }
+
+  function deleteBranch(parent, node, keepPayoff = false) {
+    if (!parent || !['chance','decision'].includes(parent.type)) return false;
+    const index = parent.children?.indexOf(node) ?? -1;
+    if (index < 0 || (keepPayoff && !canMergeOutcome(parent, node))) return false;
+    parent.children.splice(index, 1);
+    if (parent.children.length === 0) {
+      parent.type = 'terminal';
+      // Events use their direct effect even when an imported record has a dormant utility payoff.
+      parent.payoffMode = 'direct';
+      if (keepPayoff) {
+        for (const field of ['cost','effect','time','payoffMode','utility','years','pathway']) {
+          if (Object.hasOwn(node, field)) parent[field] = node[field];
+          else delete parent[field];
+        }
+      }
+    } else if (parent.type === 'chance' && parent.children.length === 1) {
+      const survivor = parent.children[0];
+      if (String(survivor.prob).trim().toLowerCase() !== 'auto') survivor.prob = '1';
+    }
+    return true;
+  }
+
   function mount(host, project, options = {}) {
     if (!host || project?.type !== 'tree' || !project.strategies?.length) return null;
     const simple = options.simple === true;
@@ -152,10 +200,25 @@
       return node.name;
     }
     function outlineHTML() {
-      if (simple) return global.ModelCharts.studentTree(current,{strategyId,nodeId,probabilities,displayName});
+      if (simple) return global.ModelCharts.studentTree(current,{strategyId,nodeId,probabilities,displayName})+
+        '<div data-pw-tree-actions><div class="simple-actions"><strong data-pw-action-name></strong> '+
+        button('delete-branch','Delete selected box','danger')+
+        '<span data-pw-merge-action>'+button('merge-outcome','Merge outcome into parent')+'</span></div></div>';
       return '<h3>Branch outline</h3><p class="pw-note">Select a node to edit it. The lines connect each event or decision to its branches.</p>'+
         '<div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Branches for '+escape(strategy().name)+'">'+
         branchRow(strategy().tree,null,null)+'</ul></div>';
+    }
+
+    function syncTreeActions() {
+      const controls = host.querySelector('[data-pw-tree-actions]');
+      if (!controls) return;
+      const {node, parent} = selected();
+      controls.hidden = !parent;
+      if (!parent) return;
+      controls.querySelector('[data-pw-action-name]').textContent = node.name;
+      const merge = controls.querySelector('[data-pw-merge-action]');
+      merge.hidden = !canMergeOutcome(parent,node);
+      if (!merge.hidden) merge.querySelector('button').textContent = 'Merge outcome into '+parent.name;
     }
     function strategyControls() {
       return '<div class="pw-strategies"><h2>Strategies</h2><div class="pw-tabs" aria-label="Select a strategy">'+
@@ -208,7 +271,8 @@
         group(n)+rewards+actions+
         (parent?'<details data-pw-details="manage"><summary>Manage this branch</summary>'+
          button('add-sibling',parent.type==='decision'?'Add another option here':'Add another branch here')+
-         ((parent.children||[]).length>1?button('delete-branch','Remove this branch','quiet'):'')+'</details>':'');
+         button('delete-branch','Delete selected box','danger')+
+         (canMergeOutcome(parent,n)?button('merge-outcome','Merge outcome into '+parent.name):'')+'</details>':'');
     }
     function mountCohort() {
       const container=host.querySelector('[data-pw-cohort]');
@@ -235,6 +299,7 @@
     function drawOutline() {
       host.querySelector('[data-pw-outline]').innerHTML=outlineHTML();
       indexRows();
+      syncTreeActions();
     }
     function render() {
       reindex();
@@ -244,6 +309,7 @@
         '<section class="pw-card pw-inspector'+(simple?' simple-inputs':'')+'" data-pw-inspector>'+detailHTML()+'</section></div>'+
         '<p role="status" aria-live="polite" class="pw-feedback">'+escape(notice)+'</p></section>';
       indexRows();
+      syncTreeActions();
       mountCohort();
       host.querySelectorAll('[data-pw-details]').forEach(el=>{if (opened.has(el.dataset.pwDetails)) el.open=true;});
     }
@@ -260,6 +326,7 @@
         }
         treeButtons.get(previous)?.setAttribute('aria-pressed','false');
         treeButtons.get(nodeId)?.setAttribute('aria-pressed','true');
+        syncTreeActions();
         host.querySelector('[data-pw-inspector]').innerHTML=detailHTML();
         mountCohort();
         host.querySelector('.pw-feedback').textContent='';
@@ -301,6 +368,7 @@
       const item=strategyField ? st : nodes(st.tree).get(owner).node;
       item[prop]=raw;
       if (!apply(next,strategyId,nodeId,false)) {input.value=old[prop];return;}
+      syncTreeActions();
       if (simple && prop!=='name') {
         input.dataset.originalDisplay=input.value;
         input.removeAttribute('title');
@@ -381,11 +449,12 @@
           parent.type==='chance' && parent.children.length ? '0':'1');
         parent.children.push(nextNode);
         if (simple) nextNode=parent;
-      } else if (action==='delete-branch') {
-        if (!rec.parent || rec.parent.children.length<2 || !global.confirm('Remove '+n.name+' and everything after it?')) return;
+      } else if (action==='delete-branch' || action==='merge-outcome') {
+        const keepPayoff=action==='merge-outcome';
+        if (!rec.parent || (keepPayoff && !canMergeOutcome(rec.parent,n)) ||
+            !global.confirm(deleteBranchPrompt(rec.parent,n,keepPayoff))) return;
+        if (!deleteBranch(rec.parent,n,keepPayoff)) return;
         nextNode=rec.parent;
-        nextNode.children=nextNode.children.filter(child=>child.id!==n.id);
-        if (nextNode.type==='chance' && nextNode.children.length===1) nextNode.children[0].prob='1';
       } else if (action==='split-chance' || action==='split-decision') {
         const type=action==='split-chance'?'chance':'decision';
         if (n.type==='terminal') nextNode=splitTerminal(n,type);
@@ -433,6 +502,14 @@
       if (event.key==='Enter' && event.target.matches('[data-pw-field]') && !event.isComposing) {
         event.preventDefault();change(event.target);return;
       }
+      if (event.key==='Delete' && event.target.matches('[data-pw-node]') && !event.repeat &&
+          !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        const sid=event.target.dataset.pwArm || strategyId, nid=event.target.dataset.pwNode;
+        if (sid!==strategyId || nid!==nodeId) choose(sid,nid);
+        if (selected()?.parent) structural('delete-branch');
+        return;
+      }
       if (!event.target.matches('[data-pw-node]') || !['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       const ids=Array.from(treeButtons.keys()), i=ids.indexOf(nodeId);
       const targets={ArrowDown:ids[i+1],ArrowUp:ids[i-1],ArrowLeft:selected().parent?.id,
@@ -442,5 +519,5 @@
     render();
     return {getProject:()=>current,getSelection:()=>({strategyId,nodeId})};
   }
-  global.Pathways={mount};
+  global.Pathways={mount,canMergeOutcome,deleteBranchPrompt,deleteBranch};
 })(typeof window==='undefined' ? globalThis : window);

@@ -1,3 +1,9 @@
+# ModelLab 0.13.4
+
+8 December 2026
+
+Select a decision-tree box to delete the branch and its descendants. Removing the last child turns the parent into an endpoint. A separate merge action can move a single guaranteed outcome onto its parent while retaining its cost, outcome and payoff timing. Both actions support Undo.
+
 # ModelLab 0.13.3
 
 8 December 2026

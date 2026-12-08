@@ -1,4 +1,4 @@
-# ModelLab student guide · 0.13.3
+# ModelLab student guide · 0.13.4
 
 Download **Health_Economics_ModelLab.html** and open it in a desktop browser. **Start a model** offers three choices. **Examples** offers two featured exercises for each choice. In tree models, the **Strategy** selector chooses the strategy you are editing. **Add strategy** copies the selected arm. Set its name and one-off cost under **Strategy settings**. A standalone Markov model opens directly on the state table.
 
@@ -20,6 +20,12 @@ For lifestyle alone versus lifestyle plus GLP-1, draw one choice with two arms. 
 2. Enter 50 for the favourable branch probability, 100 for its cost and 1 for its QALYs. Give the other outcome zero cost and zero QALYs. Keep the initial strategy cost at zero.
 3. Repeat for the other strategy with an 80% favourable outcome. In **Results → Economic comparison**, select the first strategy as comparator. The second costs USD 30 more and gains 0.30 QALYs per person, or USD 100 per additional QALY.
 4. To extend one branch, select its endpoint and choose **Add chance event**. **Add branch** on the parent event adds a sibling. A later event reached by 30% of people, with a subsequent branch probability of 25%, sends 7.5% of the starting population down that path. **Results → Pathways** shows the calculation.
+
+### Remove a box
+
+Select the box in **Build model**. **Delete selected box** removes its branch, including any outcomes below it. If it was the last child, the event above becomes the endpoint and retains its own cost and outcome. Check the remaining probabilities when deleting one of several branches.
+
+If a chance event leads to a single guaranteed outcome and all of the payoff is on that outcome, **Merge outcome into [parent name]** keeps the formulas, payoff timing and pathway label on the named parent. For example, an event called Recovery can become the endpoint and carry the payoff previously stored on Outcome 1. **Undo** restores the earlier tree.
 
 ## Roll back the decision
 

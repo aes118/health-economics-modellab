@@ -4,7 +4,7 @@ ModelLab is a free, offline teaching tool created by Anderson E. Stanciole. Stud
 
 **[Download ModelLab](https://github.com/aes118/health-economics-modellab/raw/refs/heads/main/Health_Economics_ModelLab.html)** and open the HTML file in a desktop browser. The single file includes the application, examples, chart downloads and Excel and PowerPoint exports.
 
-Current release: **0.13.3** · [Worked student guide](ModelLab_Student_Guide_v0_13.md) · [Changes and verification](ModelLab_Release_Notes_v0_13.md)
+Current release: **0.13.4** · [Worked student guide](ModelLab_Student_Guide_v0_13.md) · [Changes and verification](ModelLab_Release_Notes_v0_13.md)
 
 ### Start a class exercise
 
