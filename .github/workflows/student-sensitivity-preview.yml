@@ -1,0 +1,29 @@
+name: ModelLab sensitivity preview checks
+on:
+  push:
+    branches: [qa/student-sensitivity-preview-014]
+permissions:
+  contents: read
+jobs:
+  classroom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rebuild and verify the downloadable preview
+        run: |
+          python3 source/build.py
+          cmp source/deliverables/Health_Economics_ModelLab.html Health_Economics_ModelLab.html
+          cmp source/deliverables/build_manifest.json build_manifest.json
+      - name: Install the browser test driver
+        run: npm install --prefix "$RUNNER_TEMP/modellab-qa" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - name: Test the student workspace in Chrome
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/modellab-qa/node_modules"
+          export CHROME_PATH="$(command -v google-chrome)"
+          "$CHROME_PATH" --version
+          node source/qa/student_sensitivity.cjs Health_Economics_ModelLab.html
+          node source/qa/simple_editor.cjs Health_Economics_ModelLab.html
+          node source/qa/gallery_11.cjs Health_Economics_ModelLab.html
