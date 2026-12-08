@@ -184,7 +184,7 @@
       if (threshold === 0) compare.push(['Zero threshold','At zero willingness to pay, cost alone determines the NMB ranking.']);
     }
     if (result.unequalFollowUp) compare.push(['Review follow-up','Cohort branches end at different times. See the entry and end years on the Branches sheet.']);
-    if (cs.length) compare.push(['Follow a cohort','Branches gives expected entrants. Cohort by cycle gives state membership. Cycle rewards starts at cycle 0 with the one-off initial cost.']);
+    if (cs.length) compare.push(['Follow a cohort','Cohort by cycle gives patient counts by state. Cycle rewards gives costs, mean utility and QALYs for each interval, with the one-off entry cost in cycle 0.']);
     if (project.type === 'tree') compare.push(['Check a strategy total','Within each strategy, sum the weighted contributions in Pathway contributions. The joint probabilities of its evaluated paths sum to one.']);
     if (cs.some(c=>c.nodeId)) compare.push(['Reconcile the combined model','Branch reconciliation separates weighted Markov contributions from tree rewards and shows their total.']);
     if (options.owsa?.valid || options.psa?.valid) compare.push(['Inspect uncertainty','Sensitivity settings gives the comparison, threshold and run settings for the completed analyses.']);
@@ -203,13 +203,37 @@
     }else rowsTable(w,'Cohort totals','Standalone cohort totals',result.results.map(r=>({'Cohort ID':r.id,Cohort:r.name,['Cost ('+currency+')']:r.cost,[label]:r.effect})),'Expected discounted totals per starting person. A second strategy is required for incremental cost-effectiveness.');
     const branches=[],cohort=[],rewards=[],details=[];let rows=0;for(const c of cs){const m=c.model,r=c.result,p=Number(c.probability),start=Number(c.startTime),dc=Math.pow(1+Number(project.settings.discountCost),-start),de=Math.pow(1+Number(project.settings.discountEffect),-start),cohortSize=Number(project.settings.cohort)*p,base={'Strategy ID':c.strategyId,Strategy:c.strategyName,'Markov node ID':c.nodeId,'Markov node':c.nodeName||'Standalone cohort','Reach probability':p,'Entry year':start};branches.push({...base,'End year':start+m.settings.cycles*m.settings.cycleLength,Cycles:m.settings.cycles,'Years per cycle':m.settings.cycleLength,'Reward timing':m.settings.timing,'Entrants from original cohort':cohortSize,['Conditional cost ('+currency+', entry PV)']:r.cost,['Conditional '+label+' (entry PV)']:r.effect,['Weighted Markov cost ('+currency+', time-0 PV)']:p*r.cost*dc,['Weighted Markov '+label+' (time-0 PV)']:p*r.effect*de});
       for(const t of r.trace||[]){for(const s of m.states||[]){cohort.push({...base,Cycle:t.cycle,'Years since entry':t.time,'Calendar year':start+t.time,'State ID':s.id,State:s.name,'State proportion among entrants':t.states[s.id],'State proportion of original cohort':p*t.states[s.id],'State count in original cohort':cohortSize*t.states[s.id],'Alive proportion among entrants':t.alive});if(++rows>500000)throw new Error('The detailed results exceed 500,000 Excel rows. Export a smaller model or horizon.');}}
-      const initial={cycle:0,time:0,cost:r.initialCost||0,effect:0,cumulativeCost:r.initialCost||0,cumulativeEffect:0,lifeYears:0,qalys:0,careCost:0,strategyCost:0,transitionCost:0,undiscountedCost:r.initialCost||0,undiscountedLifeYears:0,undiscountedQalys:0};for(const t of [initial,...(r.rewards||[])])rewards.push({...base,Cycle:t.cycle,'Years since entry':t.time,'Calendar year':start+t.time,['Cost per entrant ('+currency+', entry PV)']:t.cost,[label+' per entrant (entry PV)']:t.effect,['Cumulative cost per entrant ('+currency+', entry PV)']:t.cumulativeCost,['Cumulative '+label+' per entrant (entry PV)']:t.cumulativeEffect,['Weighted cycle cost ('+currency+', time-0 PV)']:p*t.cost*dc,['Weighted cycle '+label+' (time-0 PV)']:p*t.effect*de,['Weighted cumulative cost ('+currency+', time-0 PV)']:p*t.cumulativeCost*dc,['Weighted cumulative '+label+' (time-0 PV)']:p*t.cumulativeEffect*de,'Care cost per entrant (entry PV)':t.careCost,'Technology cost per entrant (entry PV)':t.strategyCost,'Event cost per entrant (entry PV)':t.transitionCost,'Undiscounted cost per entrant':t.undiscountedCost,'Undiscounted life-years per entrant':t.undiscountedLifeYears,'Undiscounted QALYs per entrant':t.undiscountedQalys});
+      const initial = {cycle:0, time:0, cost:r.initialCost || 0, effect:0, cumulativeCost:r.initialCost || 0,
+        cumulativeEffect:0, lifeYears:0, qalys:0, careCost:0, strategyCost:0, transitionCost:0,
+        undiscountedCost:r.initialCost || 0, undiscountedLifeYears:0, undiscountedQalys:0};
+      for (const t of [initial, ...(r.rewards || [])]) {
+        rewards.push({...base, Cycle:t.cycle, 'Years since entry':t.time, 'Calendar year':start+t.time,
+          ['Cost per entrant ('+currency+', entry PV)']:t.cost, [label+' per entrant (entry PV)']:t.effect,
+          ['Cumulative cost per entrant ('+currency+', entry PV)']:t.cumulativeCost,
+          ['Cumulative '+label+' per entrant (entry PV)']:t.cumulativeEffect,
+          ['Weighted cycle cost ('+currency+', time-0 PV)']:p*t.cost*dc,
+          ['Weighted cycle '+label+' (time-0 PV)']:p*t.effect*de,
+          ['Weighted cumulative cost ('+currency+', time-0 PV)']:p*t.cumulativeCost*dc,
+          ['Weighted cumulative '+label+' (time-0 PV)']:p*t.cumulativeEffect*de,
+          'Care cost per entrant (entry PV)':t.careCost, 'Technology cost per entrant (entry PV)':t.strategyCost,
+          'Event cost per entrant (entry PV)':t.transitionCost, 'Undiscounted cost per entrant':t.undiscountedCost,
+          'Undiscounted life-years per entrant':t.undiscountedLifeYears, 'Undiscounted QALYs per entrant':t.undiscountedQalys,
+          'Patients alive at cycle boundary':cohortSize*r.trace[t.cycle].alive,
+          'Mean utility per entrant':t.cycle === 0 ? null : t.undiscountedQalys/m.settings.cycleLength,
+          'QALYs per entrant (entry PV)':t.qalys,
+          ['Cohort cost ('+currency+', entry PV)']:cohortSize*t.cost,
+          'Cohort QALYs (entry PV)':cohortSize*t.qalys});
+      }
       for (const t of r.stateDetails || []) details.push({...base, Cycle:t.cycle, 'State ID':t.state, State:t.name,
         'Start proportion':t.start, 'End proportion':t.end, 'Reward occupancy proportion':t.occupancy,
         ['Discounted care cost ('+currency+')']:t.careCost, ['Discounted technology cost ('+currency+')']:t.strategyCost,
         'Discounted life-years':t.lifeYears,'Discounted QALYs':t.qalys});
     }
-    rowsTable(w,'Branches','Markov cohort contexts',branches,'Each row is a standalone cohort or an embedded Markov node. Weighted totals include only the Markov contribution.');rowsTable(w,'Cohort by cycle','Cohort state probabilities and counts',cohort,'Includes cycle zero and all cycle boundaries. Conditional state proportions sum to 1 within each branch; weighted proportions sum to its reach probability.');rowsTable(w,'Cycle rewards','Costs and outcomes in every cycle',rewards,'Includes cycle-zero initial costs. PV = present value. Conditional values are per entrant at entry; weighted values are per original person at overall time zero.');rowsTable(w,'State rewards','State occupancy and rewards',details,'start/end/occupancy are conditional proportions among entrants. Reward fields are conditional per entrant, discounted to Markov entry.');
+    rowsTable(w,'Branches','Markov cohort contexts',branches,'Each row is a standalone cohort or an embedded Markov node. Weighted totals include only the Markov contribution.');
+    rowsTable(w,'Cohort by cycle','Cohort state probabilities and counts',cohort,'Includes cycle zero and all cycle boundaries. Conditional state proportions sum to 1 within each branch; weighted proportions sum to its reach probability.');
+    rowsTable(w,'Cycle rewards','Costs and outcomes in every cycle',rewards,
+      'Cycle 0 records the one-off cost per entrant. Mean utility includes all entrants, with zero utility after death. Cohort costs and QALYs use the expected number entering the branch. Entry PV discounts to cohort entry. Weighted values are per original person at model start.');
+    rowsTable(w,'State rewards','State occupancy and rewards',details,'start/end/occupancy are conditional proportions among entrants. Reward fields are conditional per entrant, discounted to Markov entry.');
     if (cs.some(c => c.nodeId)) {
       const rows = result.results.map(r => {
         const branches = r.embeddedMarkov || [];

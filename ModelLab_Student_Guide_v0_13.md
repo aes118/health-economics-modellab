@@ -1,4 +1,4 @@
-# ModelLab student guide · 0.13.2
+# ModelLab student guide · 0.13.3
 
 Download **Health_Economics_ModelLab.html** and open it in a desktop browser. **Start a model** offers three choices. **Examples** offers two featured exercises for each choice. In tree models, the **Strategy** selector chooses the strategy you are editing. **Add strategy** copies the selected arm. Set its name and one-off cost under **Strategy settings**. A standalone Markov model opens directly on the state table.
 
@@ -31,7 +31,11 @@ In the example above, the first strategy costs USD 50 and produces 0.50 QALYs. T
 
 Open **Examples → Markov model → Recovery after discharge**. Select **Build model**. Read the transition table across each row. It gives the percentages moving from that state to each destination in one cycle. Each row totals 100%. Enter the state's cost per cycle and its utility in the state table.
 
-Open **Results → Patient counts**. Of 1,000 people starting in recovery, 250 have recovered after one year and 420 after two years. Use **Expected outcomes** to read costs and health outcomes per person. For a treatment comparison, start a **Decision tree + Markov** model.
+Open **Results → Patients, costs and utilities**. The cycle table shows how many patients are in each state, the mean utility across everyone who entered the cohort, and the costs and QALYs accrued in that cycle. The table gives costs and QALYs both per entrant and for the whole cohort. Each uses the discount rate set for that measure. Mean utility is undiscounted, with zero utility for patients who have died.
+
+In **Recovery after discharge**, 1,000 patients start in recovery. After one year, 700 are still recovering, 250 have recovered and 50 have died. Their state costs for the year add up to USD 750,000 (700 × USD 1,000 + 250 × USD 200). Mean utility is 0.68 [(700 × 0.65 + 250 × 0.90) ÷ 1,000]. With one-year cycles and zero discounting, this gives 680 QALYs for the cohort. Use **Expected outcomes** for totals over the full follow-up.
+
+**One-off entry cost per patient** is the amount paid once for each patient entering this cohort. For example, a baseline assessment costing USD 50 per patient adds USD 50,000 at cycle 0 for 1,000 entrants. Enter 50 in the field. Enter 0 if there is no separate entry cost. Cycle 0 records the starting patients and any entry cost. QALYs start accruing in cycle 1.
 
 A field labelled **Varies by cycle** has a saved schedule. Open it, choose a period, enter a value and select **Apply value**. Choose **All cycles (replace schedule)** only for a constant across the entire horizon. Changes to cycle length require transition probabilities appropriate to the new interval.
 
@@ -39,11 +43,13 @@ A field labelled **Varies by cycle** has a saved schedule. Open it, choose a per
 
 Open **Examples → Decision tree + Markov → Procedure and follow-up**. Select a strategy, then select the cohort on its survival branch. Of 1,000 starting patients, 950 enter follow-up with the standard procedure and 980 with the alternative. The expected cost per starting patient is the procedure cost plus the follow-up cost per entrant multiplied by the proportion entering.
 
+On a branch, the entry cost applies only to the patients who reach the cohort. For example, entering USD 50 for the standard procedure's follow-up cohort adds USD 47,500 for its 950 entrants at branch entry. The cycle table shows follow-up costs and QALYs discounted to that entry time. The strategy's initial cost applies to everyone starting the strategy. Enter each expense once.
+
 When each strategy starts directly with a cohort at the same fixed entry year, the simple editor applies duration changes to all strategies. When a cohort follows an event, it keeps its own clock. **Cohort follow-up** in the economic results shows entry and end years. For one 68-week cycle, set **Number of cycles** to 1 and **Cycle length (years)** to 1.3076923 using the classroom convention of 52 weeks per year.
 
 ## Save, reopen and share
 
-**Save model JSON** downloads the editable model, including unfinished work. **Open model** restores it. **Export → Editable inputs** creates a workbook you can edit and reimport. Change the blue Value cells. **Results & cycle tables** and **Teaching slides** produce outputs for reporting. **Patient counts** includes individual SVG charts and a ZIP when there are multiple charts.
+**Save model JSON** downloads the editable model, including unfinished work. **Open model** restores it. **Export → Editable inputs** creates a workbook you can edit and reimport. Change the blue Value cells. **Results & cycle tables** and **Teaching slides** produce outputs for reporting. **Patients, costs and utilities** includes individual SVG charts and a ZIP when there are multiple charts.
 
 Check the strategy, units and effective follow-up before interpreting an ICER. Enter an explicit 0 for a zero discount rate. A rejected edit identifies the retained value. Use the numbers in the worked exercises as classroom checks.
 

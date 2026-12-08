@@ -263,16 +263,36 @@
     const download=series.length>1 ? `<button class="btn" type="button" data-download-patient-charts>${series.length===2?'Download both charts':'Download all charts'} (ZIP)</button>` : '';
     const note=series.some(item=>item.branch)
       ? 'Each chart starts when patients enter the named cohort. The entry count is the starting population multiplied by the probability of reaching that branch.'
-      : 'Each strategy follows the same starting population. Fractional counts are expected averages.';
-    return `<div class="patient-counts"><div class="patient-counts-heading"><h2>Patients in each state</h2>${download}</div><p class="chart-note">${note}</p><p role="status" data-patient-download-status hidden></p><div class="patient-chart-grid">${charts}</div><h3>Expected patients by cycle</h3><div data-patient-tables></div></div>`;
+      : 'Fractional patient counts are expected averages for the starting population.';
+    const costNote=series.some(item=>item.entryTime!==undefined)
+      ? 'Costs and QALYs are discounted to cohort entry. Cohort totals use the expected number entering the branch and include only the Markov process.'
+      : 'Costs and QALYs are discounted to the start of the model. Cohort totals equal the per-entrant amounts multiplied by the starting population.';
+    return `<div class="patient-counts"><div class="patient-counts-heading"><h2>Patients in each state</h2>${download}</div>
+      <p class="chart-note">${note}</p><p role="status" data-patient-download-status hidden></p>
+      <div class="patient-chart-grid">${charts}</div><h3>Patients, costs and utility by cycle</h3>
+      <p class="chart-note">Cycle 0 shows the starting patients and any one-off entry cost. No time has passed, so QALYs are zero and a dash marks mean utility. Later rows show counts at the end of the cycle and rewards earned during it.</p>
+      <p class="chart-note">Mean utility is the undiscounted average across all entrants, with zero utility for death. It uses the model’s start, end or half-cycle timing. ${costNote}</p>
+      <div data-patient-tables></div></div>`;
   }
   const PATIENT_PAGE_SIZE=12;
+  function cycleEconomics(result,cycle,cohort) {
+    const reward=cycle ? result.rewards[cycle-1] : null;
+    const discountedCostPerEntrant=reward ? reward.cost : result.initialCost;
+    const discountedQalysPerEntrant=reward ? reward.qalys : 0;
+    return {
+      meanUtility:reward ? reward.undiscountedQalys/result.trace[1].time : null,
+      discountedCostPerEntrant,discountedQalysPerEntrant,
+      discountedCohortCost:discountedCostPerEntrant*cohort,
+      discountedCohortQalys:discountedQalysPerEntrant*cohort
+    };
+  }
   function patientTable(item,offset,index) {
     const {project,result,name}=item, clock=cohortClock(project.settings);
-    const trace=result.trace, page=trace.slice(offset,offset+PATIENT_PAGE_SIZE);
+    const trace=result.trace, page=trace.slice(offset,offset+PATIENT_PAGE_SIZE),cohort=Number(project.settings.cohort);
     const rows=page.map(row=>{
-      const values=project.states.map(state=>`<td>${num(Number(row.states[state.id])*Number(project.settings.cohort),8)}</td>`).join('');
-      return `<tr><th scope="row">${num(row.cycle,0)}</th><td>${num(row.time*clock.scale,6)}</td>${values}</tr>`;
+      const values=project.states.map(state=>`<td>${num(Number(row.states[state.id])*cohort,8)}</td>`).join('');
+      const metrics=cycleEconomics(result,row.cycle,cohort);
+      return `<tr><th scope="row">${num(row.cycle,0)}</th><td>${num(row.time*clock.scale,6)}</td>${values}<td>${num(metrics.meanUtility,8)}</td><td>${num(metrics.discountedCostPerEntrant,6)}</td><td>${num(metrics.discountedQalysPerEntrant,8)}</td><td>${num(metrics.discountedCohortCost,4)}</td><td>${num(metrics.discountedCohortQalys,8)}</td></tr>`;
     }).join('');
     let paging='';
     if(trace.length>PATIENT_PAGE_SIZE) {
@@ -280,7 +300,8 @@
     }
     const timeLabel=clock.unit[0].toUpperCase()+clock.unit.slice(1);
     const timeHeading=item.branch ? timeLabel+' since entry' : timeLabel;
-    return `<div class="table-scroll"><table class="data-table patient-count-table"><caption>${esc(name)}</caption><thead><tr><th scope="col">Cycle</th><th scope="col">${timeHeading}</th>${project.states.map(s=>'<th scope="col">'+esc(s.name)+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${paging}`;
+    const cur=esc(currency(project));
+    return `<div class="table-scroll"><table class="data-table patient-count-table"><caption>${esc(name)}</caption><thead><tr><th scope="col">Cycle</th><th scope="col">${timeHeading}</th>${project.states.map(s=>'<th scope="col">'+esc(s.name)+'</th>').join('')}<th scope="col">Mean utility</th><th scope="col">Cost per entrant (${cur})</th><th scope="col">QALYs per entrant</th><th scope="col">Cohort cost (${cur})</th><th scope="col">Cohort QALYs</th></tr></thead><tbody>${rows}</tbody></table></div>${paging}`;
   }
   function bindPatientPanel(container,series) {
     const panel=container.querySelector('.patient-counts');
@@ -426,7 +447,7 @@
     if(result.results.length>1&&result.frontier?.points?.length)output['Efficient frontier']=result.frontier.points.map((r,i,points)=>flattenRow({...r,...units,comparedWith:i?points[i-1].name:null,incrementalCost:i?r.cost-points[i-1].cost:null,incrementalEffect:i?r.effect-points[i-1].effect:null}));
     result.results.forEach(r=>{
       const label=r.name+(result.results.filter(other=>other.name===r.name).length>1?' ['+r.id+']':'');
-      if(r.trace && r.trace.length)output['Cohort - '+label]=r.trace.map(row=>({cycle:row.cycle,time:row.time,alive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['state.'+id,value],['expectedCount.'+id,value*Number(project.settings.cohort)]]))}));
+      if(r.trace && r.trace.length)output['Cohort - '+label]=r.trace.map(row=>({cycle:row.cycle,time:row.time,alive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['state.'+id,value],['expectedCount.'+id,value*Number(project.settings.cohort)]])),currency:currency(project),...cycleEconomics(r,row.cycle,Number(project.settings.cohort))}));
       if(r.rewards && r.rewards.length){
         output['Cycle rewards - '+label]=r.rewards.map(row=>flattenRow(row));
         output['Cost and outcome ledger - '+label]=periodRows(r).map(row=>({cycle:row.cycle,year:row.time,currency:currency(project),outcomeUnit:outcomeUnit(project),costPerPerson:row.cost,outcomePerPerson:row.effect,cumulativeCostPerPerson:row.cumulativeCost,cumulativeOutcomePerPerson:row.cumulativeEffect}));
@@ -442,7 +463,7 @@
         const tag=label+' / '+entry.nodeName+' ['+entry.nodeId+']',model=entry.model,branch=entry.result;
         const base={strategyId:r.id,strategy:r.name,nodeId:entry.nodeId,node:entry.nodeName,path:entry.path,reachProbability:entry.probability,expectedEntrants:Number(project.settings.cohort)*entry.probability,entryYear:entry.startTime};
         output['Markov summary - '+tag]=[{...base,conditionalCostAtEntry:branch.cost,conditionalEffectAtEntry:branch.effect,discountedCostAtAnalysisStart:entry.discountedCost,discountedEffectAtAnalysisStart:entry.discountedEffect,expectedCostPerInitialPerson:entry.weightedCost,expectedEffectPerInitialPerson:entry.weightedEffect}];
-        output['Markov cohort - '+tag]=(branch.trace||[]).map(row=>({...base,cycle:row.cycle,yearsSinceEntry:row.time,analysisYear:entry.startTime+row.time,conditionalAlive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['conditionalState.'+id,value],['expectedCount.'+id,value*entry.probability*Number(project.settings.cohort)]]))}));
+        output['Markov cohort - '+tag]=(branch.trace||[]).map(row=>({...base,cycle:row.cycle,yearsSinceEntry:row.time,analysisYear:entry.startTime+row.time,conditionalAlive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['conditionalState.'+id,value],['expectedCount.'+id,value*base.expectedEntrants]])),currency:currency(model),...cycleEconomics(branch,row.cycle,base.expectedEntrants)}));
         const dc=Math.pow(1+Number(project.settings.discountCost),-entry.startTime),de=Math.pow(1+Number(project.settings.discountEffect),-entry.startTime);
         output['Markov rewards - '+tag]=(branch.rewards||[]).map(row=>({...base,...flattenRow(row),yearsSinceEntry:row.time,analysisYear:entry.startTime+row.time,expectedCostPerInitialPerson:row.cost*dc*entry.probability,expectedEffectPerInitialPerson:row.effect*de*entry.probability,expectedCumulativeMarkovCost:row.cumulativeCost*dc*entry.probability,expectedCumulativeMarkovEffect:row.cumulativeEffect*de*entry.probability}));
       });
@@ -573,9 +594,9 @@
     let html=messages(result);
     const panels=[],inspectors=[];
     const directCohorts=project.type==='markov' || project.strategies.every(strategy=>strategy.tree?.type==='markov');
-    const patients=options.student || directCohorts ? patientSeries(project,results) : [];
+    const patients=patientSeries(project,results);
     const detailedViews=!options.student;
-    if(patients.length)panels.push({label:'Patient counts',html:patientPanel(patients)});
+    if(patients.length)panels.push({label:'Patients, costs and utilities',html:patientPanel(patients)});
     const comparator=results.find(r=>r.id===result.comparatorId)||results[0],currentWTP=result.settings?.wtp??project.settings.wtp;
     const settings = result.settings || project.settings;
     const timeframe = project.type==='markov' ? num(settings.cycles*settings.cycleLength,4)+'-year horizon' : 'Rewards at their specified payoff years';
@@ -619,7 +640,7 @@
     if(result.frontier?.points?.length)html+=table('Efficient frontier',result.frontier.points,[{key:'name',label:'Strategy'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,4)},{key:'incrementalICER',label:`Sequential ICER (${cur}/${outcomeUnit(project)})`,format:v=>num(v,2)}],{open:results.length>2,note:'Strategies ordered by effectiveness after removing strong and extended dominance. Each sequential ICER compares with the previous strategy on this frontier; it can differ from the comparator-based ICER above.'});
     html+='<div class="chart-grid">'+ceaPlot(project,result)+nmbPlot(project,result)+'</div>';}
     const economics={economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html};
-    if (options.economicFirst) panels.unshift(economics);
+    if (options.economicFirst || (detailedViews && !directCohorts)) panels.unshift(economics);
     else panels.push(economics);
     if (options.student && project.type==='tree') panels.unshift({label:'Pathways',html:studentTree(project,{result})+(directCohorts?'':studentPathways(project,results))});
     html='';

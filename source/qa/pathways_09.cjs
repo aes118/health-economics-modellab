@@ -231,7 +231,7 @@ async function main() {
     near(secondary.probability,0.15);
     near(secondary.probability*1000*secondary.result.trace[1].states[states[1].id],15);
     near(hybridResults[1].embeddedMarkov[0].probability,1);
-    const counts=page.getByRole('tab',{name:'Patient counts',exact:true});
+    const counts=page.getByRole('tab',{name:'Patients, costs and utilities',exact:true});
     await counts.click();
     assert.equal(await page.locator('.patient-count-table').count(),3);
     assert.match(await page.locator('.patient-counts').innerText(),/250/);
