@@ -1,0 +1,22 @@
+name: ModelLab student walkthrough
+on:
+  push:
+    branches: [qa/student-walkthrough-012]
+permissions:
+  contents: read
+jobs:
+  classroom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Identify test machine and browser
+        run: |
+          systemd-detect-virt
+          google-chrome --version
+      - name: Install the browser test driver
+        run: npm install --prefix "$RUNNER_TEMP/modellab-qa" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - name: Build, interpret, save and reopen all three models
+        run: NODE_PATH="$RUNNER_TEMP/modellab-qa/node_modules" CHROME_PATH="$(command -v google-chrome)" node source/qa/student_walkthrough.cjs Health_Economics_ModelLab.html
