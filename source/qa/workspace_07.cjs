@@ -91,7 +91,7 @@ async function main() {
     assert.equal((await project()).name,cp.name);
     console.log('PASS invalid JSON draft review, cancellation, explicit repair mode and restoration');
 
-    await load('hiv_markov');await tab('sensitivity').click();
+    await load('hiv_decision_markov');await tab('sensitivity').click();
     const iterations=page.locator('#psa-iterations');
     await iterations.fill('12');await iterations.press('Tab');
     await act('psa').click();await page.waitForFunction(()=>ModelLab.getState().psa?.valid===true);

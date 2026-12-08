@@ -39,6 +39,6 @@ html = """<!doctype html>
 
 destination = OUT / "Health_Economics_ModelLab.html"
 destination.write_bytes(html.encode("utf-8"))
-manifest = {"app": destination.name, "version": "0.12", "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(), "bytes": destination.stat().st_size}
+manifest = {"app": destination.name, "version": "0.13", "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(), "bytes": destination.stat().st_size}
 (OUT / "build_manifest.json").write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
 print(json.dumps(manifest))

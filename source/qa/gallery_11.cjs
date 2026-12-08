@@ -68,7 +68,13 @@ async function main() {
     }
     console.log('PASS grouped gallery on desktop and narrow screens, all eight examples, and hand-checked cohort and hybrid results');
 
-    for (const id of ['migraine_tree','hiv_markov','hiv_decision_markov']) {
+    await loadExample('hiv_monotherapy');
+    assert.equal(await bar.count(),0);
+    assert.equal(await page.getByRole('button',{name:'Add strategy',exact:true}).count(),0);
+    const single=await run();assert.equal(single.length,1);near(Math.round(single[0].cost*100)/100,44613.85);
+    console.log('PASS standalone monotherapy opens directly on one cohort and matches its cost benchmark');
+
+    for (const id of ['migraine_tree','hiv_decision_markov']) {
       await loadExample(id);
       const p=await model();
       assert.equal(await bar.count(),1);

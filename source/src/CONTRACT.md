@@ -175,7 +175,7 @@ complete discounted path reward, including ancestor and initial costs once.
 
 A `type:'markov'` project with exactly one strategy is a valid standalone cohort
 model. It reports expected costs, outcomes and each cycle's trace without requiring
-a comparator. A multi-strategy Markov project compares the independent cohorts.
+a comparator. The student application accepts one cohort per standalone Markov project. Model comparisons use a tree with a separate cohort on each strategy arm.
 A `type:'tree'` project can contain one or more Markov processes at any leaf,
 including after chance events or further decisions. The separate outer strategy
 roots continue to represent the initial decision; they are not chance branches.

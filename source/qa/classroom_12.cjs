@@ -56,12 +56,12 @@ async function main() {
     assert.deepEqual(workbook,[5,5]);
     console.log('PASS shared clock, unequal-horizon guard and editable Excel duration');
 
-    await openExample('hiv_markov');
+    await openExample('hiv_decision_markov');
     const selector=page.locator('#simple-strategy');
     await selector.selectOption({index:1});
     async function schedule() {
       return page.evaluate(()=>{
-        const m=ModelLab.getProject(), raw=m.strategies[1].cycleCost;
+        const m=ModelLab.getProject(), raw=m.strategies[1].tree.markovModel.strategies[0].cycleCost;
         const env=Object.fromEntries(m.parameters.map(p=>[p.name,p.value]));
         return [1,2,3,20].map(cycle=>ModelEngine.evaluateExpression(raw,{...env,cycle,t:cycle-1,dt:1}));
       });

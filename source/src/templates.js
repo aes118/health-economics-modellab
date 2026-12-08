@@ -48,6 +48,17 @@
     p.provenance = 'Supplied course slide based on Chancellor et al. (1997); additional evaluation settings checked against Briggs Exercise 2.5 reimplementation: https://cran.r-project.org/web/packages/rdecision/vignettes/SM01-HIV.html. Expected base outputs: monotherapy cost 44613.850822 and 7.979172682 LY; combination cost 50553.807559 and 8.925505082 LY; ICER 6276.818521 per LY.';
     return p;
   }
+  function hivMonotherapy() {
+    const p=hiv();
+    p.id='hiv_monotherapy';
+    p.name='HIV monotherapy';
+    p.description='Follow one HIV cohort on monotherapy over 20 annual cycles.';
+    p.strategies=[p.strategies[0]];
+    p.parameters=p.parameters.filter(x=>!['rr','treatment_cycles','lam_cost'].includes(x.name));
+    p.notes='Historical teaching example. Utilities of 1 represent survival rewards. The outcome is life-years.';
+    p.provenance='Supplied course slide based on Chancellor et al. (1997). Monotherapy benchmark: GBP 44,613.85 and 7.979173 life-years per person.';
+    return p;
+  }
   function treatment() {
     const p = base('treatment_tree', 'Treatment comparison · decision tree', 'tree',
       'Compare current care with a new treatment using success and failure pathways.');
@@ -240,7 +251,7 @@
     p.strategies = [p.strategies[0]];
     p.strategies[0].name = 'Cohort';
     p.parameters = p.parameters.filter(x => !['rr', 'intervention_cost'].includes(x.name));
-    p.notes += ' This standalone model has one cohort. Add alternatives or convert it to a decision with Markov branches when an incremental comparison is needed.';
+    p.notes += ' This standalone model has one cohort. Use Decision tree + Markov to compare treatment strategies.';
     return p;
   }
   function blankHybrid() {
@@ -294,6 +305,8 @@
   }
   const constructors = [hiv, migraine, treatment, diagnostic, vaccine, blankMarkov, blankTree, blankMarkovSingle, blankHybrid, hivDecisionMarkov, recovery, procedureFollowUp];
   const all = () => constructors.map((create) => create());
-  global.ModelTemplates = {all, list: all, get: (id) => all().find((p) => p.id === id) || null, asDecisionMarkov};
+  // Paired numerical models also supply the independent branches of combined examples.
+  const list = () => [hivMonotherapy(), ...all().filter(p=>p.type==='tree' || p.strategies.length===1)];
+  global.ModelTemplates = {all, list, get: id => id==='hiv_monotherapy' ? hivMonotherapy() : all().find(p=>p.id===id) || null, asDecisionMarkov};
   if (global.ModelEngine) global.ModelEngine.templates = all;
 })(typeof window !== 'undefined' ? window : globalThis);

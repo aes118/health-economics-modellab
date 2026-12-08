@@ -1,0 +1,20 @@
+# ModelLab 0.13
+
+8 December 2026 · Anderson E. Stanciole
+
+## Student changes
+
+- **Build model** shows a left-to-right tree with every strategy branching from the same decision square. Select a node on either arm to edit it in the existing input table. The strategy selector follows the selection. Ordinary decision trees keep their finite pathway controls.
+- **Roll back tree** opens **Results → Pathways**. Endpoints show the full discounted cost and outcome if that path is followed. Chance events show conditional expected payoffs, including earlier rewards, and decisions mark the preferred alternative at the entered willingness to pay. In a combined tree, each Markov leaf includes the expected downstream cohort payoff.
+- Root-level ties mark every tied strategy. If a nested decision has equivalent net monetary benefits, the branch used for the numerical total is identified. The engine’s validated result supplies every payoff and preference at the root.
+- The model chooser distinguishes a single Markov cohort from an explicit decision between treatments with a cohort on each arm. The standalone editor has one cohort and no strategy selector or add-strategy control. Both standalone examples follow one cohort. Start a combined model for treatment comparisons.
+- The [student guide](ModelLab_Student_Guide_v0_13.md) includes a hand-calculated threshold exercise. The two treatments tie at USD 100 per QALY.
+
+## Verification
+
+The offline browser test [rollback_13.cjs](source/qa/rollback_13.cjs) checks both arms in one tree, keyboard editing across strategies with duplicate node IDs, payoff accumulation including strategy and event costs, conditional probabilities, root and nested ties, reversal of preference as willingness to pay changes, invalid input, and agreement between the standalone HIV cohort and its corresponding arm in the comparison. Gallery, simple-editor, results, classroom and Office-export regressions were also exercised. The 8,192-branch check edits the final outcome and reopens the exported model.
+
+The diagram uses horizontal and vertical scrolling for large trees. Representative desktop Chrome sessions were tested. Native screen-reader usability and observed student comprehension have not been evaluated.
+
+See also [TreeAge’s explanation of decision-tree rollback](https://www.treeage.com/help/Content/2-Build-Decision-Trees-Topics/6-Analysis-Rollback-Decision-Tree.htm).
+

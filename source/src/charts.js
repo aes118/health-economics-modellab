@@ -500,6 +500,70 @@
     });
     return '<div data-pathway-results><h2 class="result-section-title">Patients by pathway</h2><p class="chart-note">Each strategy starts with '+num(cohort,8)+' people. Multiply the probabilities at its chance events to get the probability of each complete path.</p>'+panels.join('')+'</div>';
   }
+  function studentTree(project, options = {}) {
+    const result = options.result;
+    const unit = outcome(project), cur = currency(project);
+    const kinds = {chance:'Chance event', decision:'Decision', terminal:'Outcome', markov:'Markov cohort'};
+    const icon = type => '<svg viewBox="0 0 26 26" aria-hidden="true">'+treeSymbol(type,13,13)+'</svg>';
+    const winnerIds = new Set(result?.preferred || []);
+    function payoffs(cost, effect) {
+      return '<span class="roll-payoff">'+esc(cur)+' '+esc(num(cost,4))+' · '+esc(num(effect,6))+' '+esc(effect===1 && project.settings.outcome!=='custom'?outcomeUnit(project):unit)+'</span>';
+    }
+    const choice = (n, label) => '<span class="roll-choice" data-choice="'+esc(n)+'">'+esc(label)+'</span>';
+    function armTree(arm, index) {
+      const armResult = result?.results[index];
+      const records = new Map((armResult?.nodeDetails || []).map(rec=>[rec.id,rec]));
+      const seen = new Set();
+      function branch(node, enteringCost, enteringEffect, prob, badge, isRoot=false) {
+        if (!node || seen.has(node)) return '';
+        seen.add(node);
+        const rec = records.get(node.id), children = node.children || [];
+        const active = arm.id===options.strategyId && node.id===options.nodeId;
+        const common = 'class="roll-card'+(result?'':' pw-node')+'"';
+        const start = result ? '<div '+common+' data-roll-node="'+esc(node.id)+'">' :
+          '<button type="button" '+common+' data-pw-arm="'+esc(arm.id)+'" data-pw-node="'+esc(node.id)+'" aria-pressed="'+active+'">';
+        const name = !result && options.displayName ? options.displayName(node) : node.name;
+        const info = rec ? payoffs(enteringCost+rec.subtreeCost,enteringEffect+rec.subtreeEffect) : '';
+        const chanceLabel = prob===undefined ? '' : '<span class="pw-prob">'+(finite(prob)?esc(num(prob*100,6))+'%':'—')+'</span>';
+        const sub = isRoot ? '<strong class="roll-arm">'+esc(arm.name)+'</strong>' : '';
+        const type = kinds[node.type] || 'Node';
+        const card = start+sub+'<span class="roll-caption">'+icon(node.type)+'<span class="pw-node-name">'+esc(name||type)+'</span></span>'+
+          '<span class="roll-meta">'+esc(type)+chanceLabel+'</span>'+info+badge+(result?'</div>':'</button>');
+        let childrenHTML='';
+        if (children.length) {
+          const probValues = !result && node.type==='chance' ? options.probabilities(node).values : null;
+          const chosen = rec?.selectedChild;
+          const best = records.get(chosen);
+          const score = row => result.settings.wtp*row.subtreeEffect-row.subtreeCost;
+          const tied = best ? children.filter(c=>Math.abs(score(records.get(c.id))-score(best))<=1e-9) : [];
+          const selected = new Set(tied.map(c=>c.id));
+          childrenHTML='<ul>'+children.map((child,i)=>{
+            let mark='';
+            if (best && selected.has(child.id)) {
+              mark=tied.length>1 ? choice('tie',child.id===chosen?'Tied · used in total':'Tied') : choice('preferred','Preferred here');
+            }
+            const p=node.type==='chance' ? (rec?rec.probabilities[i]:probValues.get(child.id)??null) : undefined;
+            return branch(child,enteringCost+(rec?.nodeCost||0),enteringEffect+(rec?.nodeEffect||0),p,mark);
+          }).join('')+'</ul>';
+        }
+        return '<li'+(badge?' class="roll-highlight"':'')+'>'+card+childrenHTML+'</li>';
+      }
+      const preferred = result && project.strategies.length>1 && winnerIds.has(arm.id);
+      const badge = preferred ? (winnerIds.size>1 ? choice('tie','Tied for preferred') : choice('preferred','Preferred')) : '';
+      return branch(arm.tree,armResult?.initialCost||0,0,undefined,badge,true);
+    }
+    const winner=result?.results.find(r=>winnerIds.has(r.id));
+    const rootPayoff=winner && winnerIds.size===1 ? payoffs(winner.cost,winner.effect) : '';
+    const winningName = winner && project.strategies.length>1 ? '<strong class="roll-arm roll-winner">'+
+      (winnerIds.size===1 ? esc(winner.name) : winnerIds.size+' strategies tied')+'</strong>' : '';
+    const root='<div class="roll-card roll-root"><span class="roll-caption">'+icon('decision')+'Choose strategy</span>'+winningName+rootPayoff+'</div>';
+    const diagram='<div class="roll-scroll" tabindex="0" role="region" aria-label="'+(result?'Rolled-back decision tree':'Decision tree for all strategies')+'"><ul class="roll-tree"><li>'+root+'<ul>'+project.strategies.map(armTree).join('')+'</ul></li></ul></div>';
+    if (!result) return '<div class="roll-title"><h3>Decision tree</h3><button type="button" class="btn small" data-action="roll-back">Roll back tree</button></div>'+diagram;
+    const threshold=num(result.settings.wtp,4)+' '+cur+' per '+outcomeUnit(project);
+    return '<section data-tree-rollback><h3>Tree rollback</h3><p class="chart-note">Read from the outcomes back to the decision. Each payoff includes earlier costs and outcomes on that path. Chance nodes average their branches by probability. At '+esc(threshold)+', the preferred choice maximises net monetary benefit (outcome × threshold − cost).</p>'+diagram+'</section>';
+  }
+
+
   function renderResults(project,result,container,options={}) {
     if(!container)return;
     if(!result){container.innerHTML='<div class="empty-state"><h3>Run your model</h3><p>Results will include cost-effectiveness comparisons, charts and detailed tables.</p></div>';return;}
@@ -511,7 +575,7 @@
     const directCohorts=project.type==='markov' || project.strategies.every(strategy=>strategy.tree?.type==='markov');
     const patients=options.student || directCohorts ? patientSeries(project,results) : [];
     const detailedViews=!options.student;
-    if(options.student && !directCohorts)panels.push({label:'Pathways',html:studentPathways(project,results)});
+    if (options.student && project.type==='tree') panels.push({label:'Pathways',html:studentTree(project,{result})+(directCohorts?'':studentPathways(project,results))});
     if(patients.length)panels.push({label:'Patient counts',html:patientPanel(patients)});
     const comparator=results.find(r=>r.id===result.comparatorId)||results[0],currentWTP=result.settings?.wtp??project.settings.wtp;
     const settings = result.settings || project.settings;
@@ -524,7 +588,7 @@
         {key:'entry',label:'Entry year',format:v=>num(v,6)},{key:'end',label:'End year',format:v=>num(v,6)}
       ],{open:result.unequalFollowUp});
     }
-    if(results.length===1){html+=table('Expected outcomes',results,[{key:'name',label:'Model'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,6)}],{open:true,note:'This is a standalone model. Costs and outcomes are per initial person; add an alternative to calculate incremental cost-effectiveness.'});}
+    if(results.length===1){html+=table('Expected outcomes',results,[{key:'name',label:'Model'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,6)}],{open:true,note:'Costs and outcomes are per initial person.'});}
     else {
     const winners=result.cea.filter(r=>result.preferred.includes(r.id)).map(r=>r.name);
     const reference=result.cea.find(r=>r.id===comparator.id);
@@ -862,5 +926,5 @@
     }
     connectDownloads(container);
   }
-  global.ModelCharts={renderResults,renderSensitivity,renderDiagram,renderModelDiagram,hasPatientCounts,tableRows,escape:esc};
+  global.ModelCharts={studentTree,renderResults,renderSensitivity,renderDiagram,renderModelDiagram,hasPatientCounts,tableRows,escape:esc};
 })(typeof window!=='undefined'?window:globalThis);

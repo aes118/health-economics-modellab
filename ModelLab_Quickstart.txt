@@ -1,11 +1,11 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.12 | Anderson E. Stanciole
+Quickstart | Version 0.13 | Anderson E. Stanciole
 
 OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.
 Select Start a model and choose a model type, or use Open model to
-continue from a saved file. All three model types use the same Strategy selector,
-Add strategy button and Strategy settings at the top of Build model.
+continue from a saved file. The two tree modes use the Strategy selector, Add strategy
+button and Strategy settings. A standalone Markov model opens on its cohort.
 Add strategy copies the selected strategy so you can change one assumption
 at a time. Under Strategy settings, edit its name or initial cost.
 
@@ -14,7 +14,7 @@ Each band has two featured exercises. Expand More decision tree examples
 for diagnostic testing and vaccination.
 
 DECISION TREE
-Choose a strategy above the diagram, then select an event. The table below shows the
+The first square connects all strategies in one tree. Select any event. The table below shows the
 branches that follow that event. Type each probability as a percentage.
 The probabilities leaving a chance event must total 100%.
 
@@ -24,14 +24,19 @@ health outcome directly for each endpoint. For example, if 30% of people
 have persistent symptoms and 25% of that group need urgent care, 7.5%
 of the starting population needs urgent care.
 
+Roll back tree shows each complete outcome payoff and the probability-weighted
+values at earlier events. Preferred marks the highest net monetary benefit
+at your willingness-to-pay threshold.
+
 MARKOV MODEL
-Choose the strategy you want to edit. In its state table, enter starting
+Use this mode to follow one cohort over time. In its state table, enter starting
 shares, costs per cycle and utility weights. Starting shares total 100%.
 In the transition table, a row shows where people in one state can move
 by the end of the cycle. Each row totals 100%.
 
 DECISION TREE + MARKOV
-Select a Markov cohort in the tree. Edit its states and transitions below
+To compare treatments, give each arm a Markov cohort with its own inputs.
+The treatment choice itself is the decision. Select a cohort in the tree. Edit its states and transitions below
 the diagram. Cohorts at the start of each strategy share their duration in
 the simple editor. For an event before follow-up, start from the Procedure
 and follow-up example. Select another cohort to edit its inputs. The path shows
@@ -46,7 +51,7 @@ model settings.
 
 Choose Varies by cycle to inspect a schedule or change one period. Select
 All cycles only when you want to replace the schedule with one value.
-For the current worked guide, open ModelLab_Student_Guide_v0_12.md.
+For the current worked guide, open ModelLab_Student_Guide_v0_13.md.
 
 The version 0.9 student guide includes worked examples and calculation
 checks for all three model types. Its screenshots show the earlier editor.

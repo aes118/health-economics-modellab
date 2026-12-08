@@ -89,6 +89,6 @@
       "stateUtilities": {}
     }
   ],
-  "notes": "Replace the starter values with inputs for your own project. All numbers here are illustrative. Transition probabilities are per cycle; recurring state and strategy costs are annual rates. This standalone model has one cohort. Add alternatives or convert it to a decision with Markov branches when an incremental comparison is needed.",
+  "notes": "Replace the starter values with inputs for your own project. All numbers here are illustrative. Transition probabilities are per cycle; recurring state and strategy costs are annual rates. This standalone model has one cohort. Use Decision tree + Markov to compare treatment strategies.",
   "provenance": "Blank teaching starter with illustrative placeholders."
 }

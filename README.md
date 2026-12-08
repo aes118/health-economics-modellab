@@ -4,19 +4,19 @@ ModelLab is a free, offline teaching tool created by Anderson E. Stanciole. Stud
 
 **[Download ModelLab](https://github.com/aes118/health-economics-modellab/raw/refs/heads/main/Health_Economics_ModelLab.html)** and open the HTML file in a desktop browser. The single file includes the application, examples, chart downloads and Excel and PowerPoint exports.
 
-Current release: **0.12** · [Worked student guide](ModelLab_Student_Guide_v0_12.md) · [Changes and verification](ModelLab_Release_Notes_v0_12.md)
+Current release: **0.13** · [Worked student guide](ModelLab_Student_Guide_v0_13.md) · [Changes and verification](ModelLab_Release_Notes_v0_13.md)
 
 ### Start a class exercise
 
-All three models use the **Strategy** selector at the top of **Build model**. Choose the arm you want to edit. **Add strategy** makes an independent copy to edit. **Strategy settings** contains its name and initial cost.
+The two tree modes use the **Strategy** selector at the top of **Build model**. A standalone Markov model opens directly on its single cohort. Choose the arm you want to edit. **Add strategy** makes an independent copy to edit. **Strategy settings** contains its name and initial cost.
 
 **Examples** groups worked models into three labelled bands. Each band offers two examples. Expand **More decision tree examples** for diagnostic testing and vaccination. **Recovery after discharge** and **Procedure and follow-up** use hypothetical figures for teaching.
 
 | Model | First steps |
 | --- | --- |
-| **Decision tree** | Select an event in the diagram. Edit its branches and their probabilities in the table below. Enter costs and health outcomes for endpoints. |
-| **Markov model** | Select a strategy. Enter each state's starting share, cost per cycle and utility in the state table. Edit the transition probabilities below it. |
-| **Decision tree + Markov** | Select the cohort on the relevant branch. Its state and transition tables appear on the same page as the tree. |
+| **Decision tree** | Select an event in the tree showing all strategies. Use **Roll back tree** to see outcome payoffs and the preferred choice. Edit its branches and their probabilities in the table below. Enter costs and health outcomes for endpoints. |
+| **Markov model** | Start with one cohort. Enter each state's starting share, cost per cycle and utility in the state table. Edit the transition probabilities below it. |
+| **Decision tree + Markov** | Compare treatment strategies, with one cohort on each arm. Select the relevant cohort. Its state and transition tables appear on the same page as the tree. |
 
 Open **Results** to compare strategies. **Save model JSON** keeps an editable copy that you can reopen with **Open model**. For named parameters and formulas, open the full editor from model settings.
 

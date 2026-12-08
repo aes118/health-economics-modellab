@@ -111,7 +111,7 @@ async function main() {
     console.log('PASS one-page tree editing, rollback, nested branch and selection isolation');
 
     // Independent analytic result: one half-year at 80 per cycle and utility 0.8.
-    const markov = JSON.parse(await fs.readFile(path.join(root, 'examples/blank_markov.json'), 'utf8'));
+    const markov = JSON.parse(await fs.readFile(path.join(root, 'examples/blank_markov_single.json'), 'utf8'));
     markov.name = 'Half-year cost and utility';
     Object.assign(markov.settings, { cycles: 1, cycleLength: 0.5, discountCost: 0, discountEffect: 0, timing: 'start' });
     const tempMarkov = path.join(output, 'half-year.json');
@@ -121,8 +121,8 @@ async function main() {
     await narrowScreen();
     const startingConditions = await results();
     await nav('build').click();
-    const selected = baseMarkov.strategies[1];
-    await page.locator('#simple-strategy').selectOption(selected.id);
+    const selected = baseMarkov.strategies[0];
+    assert.equal(await page.locator('#simple-strategy').count(),0);
     const stateId = baseMarkov.states[0].id;
     await page.locator(`[data-diagram-state="${stateId}"]`).press('Enter');
     assert.equal(await stateField(stateId, 'cost').evaluate(el => el === document.activeElement), true);
@@ -130,15 +130,14 @@ async function main() {
     await enter(stateField(stateId, 'cost'), 80);
     await enter(stateField(stateId, 'utility'), 0.8);
     const editedMarkov = await project();
-    assert.deepEqual(editedMarkov.strategies[0], baseMarkov.strategies[0]);
-    assert.deepEqual(editedMarkov.strategies[1].transitions, selected.transitions);
+    assert.equal(editedMarkov.strategies.length,1);
+    assert.deepEqual(editedMarkov.strategies[0].transitions, selected.transitions);
     const updatedConditions = await results();
-    assert.deepEqual(updatedConditions[0], startingConditions[0]);
-    close(updatedConditions[1].effect, 0.4);
-    close(updatedConditions[1].cost-startingConditions[1].cost, 80 - Number(selected.stateCosts[stateId] ?? baseMarkov.states[0].cost)*0.5);
+    close(updatedConditions[0].effect, 0.4);
+    close(updatedConditions[0].cost-startingConditions[0].cost, 80 - Number(selected.stateCosts[stateId] ?? baseMarkov.states[0].cost)*0.5);
     await roundTrip();
     assert.deepEqual(await results(), updatedConditions);
-    console.log('PASS standalone Markov state costs per half-year, utilities, strategy isolation, legacy formulas and JSON round trip');
+    console.log('PASS standalone Markov single-cohort state costs per half-year, utilities, formulas and JSON round trip');
 
     async function hybrid(file, recoveryPercent) {
       await open(file);

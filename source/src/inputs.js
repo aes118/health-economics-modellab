@@ -293,7 +293,7 @@
       }
       row('discountCost', 'Annual cost discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:''});
       row('discountEffect', 'Annual outcome discount (0.03 = 3%)', 'Enter a decimal: 0.03 means 3%.', {min:0,fallback:''});
-      row('wtp', 'Willingness to pay (' + currency(state) + '/' + engine().outcomeUnit(state.project) + ')', currency(state) + ' per ' + engine().outcomeUnit(state.project) + '.', {min:0,fallback:0});
+      if (state.project.type==='tree') row('wtp', 'Willingness to pay (' + currency(state) + '/' + engine().outcomeUnit(state.project) + ')', currency(state) + ' per ' + engine().outcomeUnit(state.project) + '.', {min:0,fallback:0});
     }
     const horizon = scope.type === 'markov' ? '<p class="mi-time-note">Time horizon: <strong>' + computed(state,{kind:'horizon',scope}) + ' years</strong>. Changing years per cycle leaves transition probabilities unchanged. Enter probabilities for the new interval. Annual costs scale with cycle length.</p>' : '';
     return section(localsOnly ? 'Cohort duration and timing' : 'Evaluation settings', scope.inherited ? 'The containing model supplies currency, outcome units, discount rates, cohort size and named parameters. Each cohort keeps its own duration and reward timing.' : scope.type === 'tree' ? 'Tree rewards are discounted at their payoff time. Utility × years is a total at that time; it is not an annual stream.' : '', horizon + table(scope.label + ' — evaluation settings', ['Setting', 'Value'], rows.join(''), 'mi-settings'));

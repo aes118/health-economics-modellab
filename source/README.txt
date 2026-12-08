@@ -1,21 +1,28 @@
 MODELLAB SOURCE PACKAGE
 
-Release 0.12 | 8 December 2026 | Anderson E. Stanciole
+Release 0.13 | 8 December 2026 | Anderson E. Stanciole
 
+Run qa/rollback_13.cjs against the assembled HTML for diagram selection,
+full-path payoffs, threshold reversals, ties and Markov representation equivalence.
 Run qa/classroom_12.cjs against the assembled HTML for the shared follow-up,
 schedule, missing-input, chart and export checks introduced in 0.12.
 
-The strategy bar is shared by all three model types in src/app.js. The example
+The strategy bar is shared by both tree modes in src/app.js. The standalone Markov editor operates on one cohort. The example
 gallery presents two featured exercises per model type. The hypothetical recovery
 and procedure examples are defined in src/templates.js and in the examples folder.
 Run qa/gallery_11.cjs with Playwright and Chromium to verify the gallery and
 strategy controls against the built app.
 
+EARLY RELEASE DESIGN PRINCIPLE
+Design around the current student workflow. Earlier file formats and interface
+behaviours may change. Verify saving and reopening work made in this version.
+Revisit migration and backward compatibility when classroom use warrants it.
+
 CROSS-MODE RELEASE CHECK
 For every student interface change, compare Decision tree, Markov model and
 Decision tree + Markov side by side. Run qa/gallery_11.cjs and qa/simple_editor.cjs
 against the distributable HTML. Check the placement, labels, keyboard access and
-behaviour of the common controls. Exercise switching, adding, renaming and removing
+behaviour of the common controls. In the tree modes exercise switching, adding, renaming and removing
 a strategy, editing its initial cost, Undo, Results, and JSON save and reopen. Verify
 that editing one strategy leaves the other arms intact. Check that embedded cohort
 inputs omit tree-building actions, including in a saved pathway with an earlier event. Only the pathway, state

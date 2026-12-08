@@ -152,10 +152,7 @@
       return node.name;
     }
     function outlineHTML() {
-      if (simple) {
-        return '<h3>Pathway diagram</h3><div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Pathway for '+
-          escape(strategy().name)+'">'+branchRow(strategy().tree,null,null)+'</ul></div>';
-      }
+      if (simple) return global.ModelCharts.studentTree(current,{strategyId,nodeId,probabilities,displayName});
       return '<h3>Branch outline</h3><p class="pw-note">Select a node to edit it. The lines connect each event or decision to its branches.</p>'+
         '<div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Branches for '+escape(strategy().name)+'">'+
         branchRow(strategy().tree,null,null)+'</ul></div>';
@@ -233,7 +230,7 @@
       }});
     }
     function indexRows() {
-      treeButtons=new Map(Array.from(host.querySelectorAll('[data-pw-node]'),el=>[el.dataset.pwNode,el]));
+      treeButtons=new Map(Array.from(host.querySelectorAll('[data-pw-node]')).filter(el=>!simple || el.dataset.pwArm===strategyId).map(el=>[el.dataset.pwNode,el]));
     }
     function drawOutline() {
       host.querySelector('[data-pw-outline]').innerHTML=outlineHTML();
@@ -310,10 +307,17 @@
       }
       // Keep the active inspector controls in place so Tab and following clicks retain their target.
       if (key==='name') {
+        if (simple) {
+          host.querySelectorAll('[data-pw-owner]').forEach(el=>{
+            if (el.dataset.pwOwner!==owner) return;
+            const label=el.getAttribute('aria-label');
+            if (label?.endsWith(' for '+old.name)) el.setAttribute('aria-label',label.slice(0,-old.name.length)+raw);
+          });
+        }
         const row=treeButtons.get(owner);
         if (row) {
           row.querySelector('.pw-node-name').textContent=raw;
-          const fold=row.parentElement.querySelector('[data-pw-fold]');
+          const fold=simple?null:row.parentElement.querySelector('[data-pw-fold]');
           if (fold) fold.setAttribute('aria-label',(folded().has(owner)?'Expand':'Collapse')+' branches of '+raw);
         }
       }
@@ -420,7 +424,7 @@
         return;
       }
       if ('pwNode' in target.dataset || 'pwJump' in target.dataset) {
-        choose(strategyId,target.dataset.pwNode||target.dataset.pwJump,true);return;
+        choose(target.dataset.pwArm||strategyId,target.dataset.pwNode||target.dataset.pwJump,true);return;
       }
       if (target.dataset.pwAction==='edit-cohort') {options.onEditCohort?.(strategyId,nodeId);return;}
       if (target.dataset.pwAction) structural(target.dataset.pwAction,target.dataset.pwTarget || nodeId);

@@ -398,3 +398,32 @@
 .schedule-dialog::backdrop{background:#102a3966}
 .schedule-dialog h2{margin:0 0 14px}
 .schedule-dialog label{display:grid;gap:4px;margin:10px 0}
+
+/* One decision at the left; nested lists are the outgoing branches of each node. */
+.roll-title {display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.5rem}
+.roll-title h3 {margin:0}
+.roll-scroll {max-width:100%;max-height:65vh;overflow:auto;padding:.35rem .25rem .6rem;overscroll-behavior:contain}
+.roll-tree,.roll-tree ul {list-style:none;margin:0;padding:0}
+.roll-tree {width:max-content;min-width:min(100%,24rem)}
+.roll-tree li {display:flex;align-items:center;position:relative;padding:.17rem 0}
+.roll-tree li>ul {position:relative;margin-left:1rem;padding-left:1rem}
+.roll-tree li>ul::before {content:"";position:absolute;left:-1rem;top:50%;width:1rem;border-top:1.5px solid #829ba7}
+.roll-tree li>ul>li::before {content:"";position:absolute;left:-1rem;width:1rem;top:50%;border-top:1.5px solid #829ba7}
+.roll-tree li>ul>li::after {content:"";position:absolute;left:-1rem;top:0;bottom:0;border-left:1.5px solid #829ba7}
+.roll-tree li>ul>li:first-child::after {top:50%}
+.roll-tree li>ul>li:last-child::after {bottom:50%}
+.roll-tree li>ul>li:only-child::after {display:none}
+.roll-tree .roll-card {flex:0 0 auto;display:grid;gap:.15rem;width:10.6rem;min-width:0;text-align:left;border:1px solid #c4d2d7;border-radius:.45rem;background:#fff;color:#1b3544;padding:.38rem .55rem;margin:0;line-height:1.25}
+.roll-tree .roll-root {width:8.7rem;background:#f3f7f9}
+.roll-tree .roll-arm {color:#125664;font-size:.88rem;overflow-wrap:anywhere}
+.roll-caption {display:flex;align-items:center;gap:.35rem;font-size:.83rem;font-weight:650;overflow-wrap:anywhere}
+.roll-caption svg {width:1.25rem;height:1.25rem;flex:0 0 1.25rem}
+.roll-tree .pw-node-name {font-size:.83rem}
+.roll-meta,.roll-tree .pw-prob {font-size:.74rem;color:#49616c}
+.roll-meta {display:flex;align-items:baseline;gap:.5rem}
+.roll-tree .roll-payoff {font-size:.81rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.roll-tree .roll-choice {color:#125940;font-size:.77rem;font-weight:700}
+.roll-tree .roll-highlight>.roll-card {border:2px solid #368262;background:#f0f8f3}
+.roll-tree li>ul>.roll-highlight::before {border-color:#368262;border-width:3px}
+.roll-tree .pw-node[aria-pressed="true"] {border-color:#19758a;background:#e9f5f6}
+@media print {.roll-scroll {max-height:none;overflow:visible}.roll-tree .roll-card {width:8.5rem}.roll-tree li>ul {margin-left:.45rem;padding-left:.45rem}}
