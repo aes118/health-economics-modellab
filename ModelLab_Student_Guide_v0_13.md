@@ -1,6 +1,8 @@
-# ModelLab student guide · 0.13.1
+# ModelLab student guide · 0.13.2
 
 Download **Health_Economics_ModelLab.html** and open it in a desktop browser. **Start a model** offers three choices. **Examples** offers two featured exercises for each choice. In tree models, the **Strategy** selector chooses the strategy you are editing. **Add strategy** copies the selected arm. Set its name and one-off cost under **Strategy settings**. A standalone Markov model opens directly on the state table.
+
+In **Build model**, expand the modelling notes below **Model settings** to see the assumptions that apply to your model. Input errors appear above the editor.
 
 ## Choose the model for the question
 

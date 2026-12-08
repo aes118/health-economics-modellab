@@ -1,5 +1,5 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.13.1 | Anderson E. Stanciole
+Quickstart | Version 0.13.2 | Anderson E. Stanciole
 
 OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.

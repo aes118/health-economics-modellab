@@ -1,3 +1,9 @@
+# ModelLab 0.13.2
+
+8 December 2026
+
+The student workspace puts modelling notes below **Model settings** in all three model types. Expand the notes to read them. Inputs that prevent calculation appear above the editor. Editing an input clears messages from the previous calculation.
+
 # ModelLab 0.13.1
 
 8 December 2026

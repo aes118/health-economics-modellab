@@ -79,8 +79,8 @@
   function simpleBuild() {
     const markov=state.project.type==='markov';
     return '<div class="simple-workspace"><h2>'+(markov?'Markov model':isHybrid()?'Decision tree + Markov':'Decision tree')+
-      '</h2>'+(markov?'':strategyBar())+notice()+(markov?'<div id="simple-markov"></div>':'<div id="student-pathways"></div>')+
-      simpleSettings()+'</div>';
+      '</h2>'+(markov?'':strategyBar())+inputErrors()+(markov?'<div id="simple-markov"></div>':'<div id="student-pathways"></div>')+
+      simpleSettings()+modellingNotes()+'</div>';
   }
 
   function commitStudentProject(next, selection={}) {
@@ -271,7 +271,21 @@
   function run(goToResults=true){if(state.busy||state.ioBusy)return null;try{state.result=window.ModelEngine.run(state.project,{comparatorId:state.comparatorId});state.errors=state.result.errors||[];state.warnings=state.result.warnings||[];state.stale=!state.result.valid;if(goToResults)state.tab='results';render();if(goToResults)focusPage();return state.result;}catch(e){state.errors=[e.message||String(e)];state.result=null;if(goToResults)state.tab='results';render();return null;}}
   function field(label,value,attrs='',help=''){return '<label><span>'+esc(label)+'</span><input value="'+esc(value)+'" '+attrs+'>'+ (help?'<div class="help">'+help+'</div>':'')+'</label>';}
   function select(label,value,options,attrs=''){return '<label><span>'+esc(label)+'</span><select '+attrs+'>'+options.map(o=>'<option value="'+esc(o[0])+'" '+(String(value)===String(o[0])?'selected':'')+' '+(o[2]?'disabled':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';}
-  function notice(){return (state.errors.length?'<div class="notice error" role="alert"><strong>Please check these model inputs</strong><ul>'+state.errors.map(e=>'<li>'+esc(typeof e==='string'?e:e.message||JSON.stringify(e))+'</li>').join('')+'</ul></div>':'')+(state.warnings.length?'<details class="notice"><summary>'+state.warnings.length+' modelling note'+(state.warnings.length===1?'':'s')+'</summary><ul>'+state.warnings.map(e=>'<li>'+esc(typeof e==='string'?e:e.message||JSON.stringify(e))+'</li>').join('')+'</ul></details>':'');}
+  function noticeItems(messages) {
+    return messages.map(message => '<li>'+esc(typeof message==='string' ? message : message.message || JSON.stringify(message))+'</li>').join('');
+  }
+  function inputErrors() {
+    if (!state.errors.length) return '';
+    return '<div class="notice error" role="alert"><strong>Please check these model inputs</strong><ul>'+noticeItems(state.errors)+'</ul></div>';
+  }
+  function modellingNotes() {
+    const count=state.warnings.length;
+    if (!count) return '';
+    return '<details class="notice"><summary>'+count+' modelling note'+(count===1?'':'s')+'</summary><ul>'+noticeItems(state.warnings)+'</ul></details>';
+  }
+  function notice() {
+    return inputErrors()+modellingNotes();
+  }
   function header(){const p=state.project;return '<a class="skip-workspace" href="#workspace-main">Skip to workspace</a><header class="app-header"><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 8h7m4 0h7M7 24h7m4 0h7M16 10v12" stroke="#88d3db" stroke-width="2"/><circle cx="6" cy="8" r="3" fill="#fff"/><circle cx="26" cy="8" r="3" fill="#fff"/><circle cx="6" cy="24" r="3" fill="#fff"/><circle cx="26" cy="24" r="3" fill="#fff"/><rect x="12" y="4" width="8" height="8" rx="2" fill="#88d3db"/><rect x="12" y="20" width="8" height="8" rx="2" fill="#88d3db"/></svg></div><div><strong>ModelLab</strong><small>Health economics</small></div></div><div class="header-tools"><button class="btn" data-action="new">Start a model</button><button class="btn" data-action="examples">Examples</button><button class="btn" data-action="import">Open model</button><button class="btn" data-action="save">Save model JSON</button><button class="btn" data-action="export-menu">Export</button></div></header>'+
     '<section class="project-bar"><div class="project-meta"><input class="project-title" aria-label="Model name" data-scope="project" data-field="name" value="'+esc(p.name)+'"><div class="project-subline"><span class="pill teal">'+(p.type==='markov'?'Markov model':isHybrid(p)?'Decision tree + Markov':'Decision tree')+'</span><span>'+(p.type==='markov'?'1 cohort':p.strategies.length+(p.strategies.length===1?' strategy':' strategies'))+'</span><span>'+esc(state.autosave)+'</span><span class="pill '+(state.stale?'amber':'')+'">'+(state.errors.length&&!state.result?.valid?'Check inputs':state.stale?(simpleView()?'Inputs changed':'Inputs changed · rerun'):state.result?.valid?'Results current':'Ready to build')+'</span></div></div><div class="project-actions"><button class="btn icon" data-action="undo" title="Undo" aria-label="Undo" '+(!state.history.length||state.busy?'disabled':'')+'>↶</button><button class="btn icon" data-action="redo" title="Redo" aria-label="Redo" '+(!state.future.length||state.busy?'disabled':'')+'>↷</button>'+(simpleView()?'':'<button class="btn primary" data-action="run" '+(state.busy?'disabled':'')+'>▶ Run analysis</button>')+'</div></section>'+
     branchBanner()+'<nav class="main-nav" aria-label="Main navigation">'+[['build','Build model'],['results','Results'],['sensitivity','Sensitivity'],['guide','Guide'],['about','About &amp; licence']].filter(t=>simpleView()?['build','results'].includes(t[0]):t[0]!=='sensitivity'||(fullEditor && state.project.type==='tree')).map(t=>'<button data-tab="'+t[0]+'" '+(simpleView() && t[0]==='results'?'data-action="run"':'')+' class="'+(state.tab===t[0]?'active':'')+'" aria-current="'+(state.tab===t[0]?'page':'false')+'">'+t[1]+'</button>').join('')+'</nav>';}
@@ -472,7 +486,7 @@
       for(const input of side.querySelectorAll('[data-scope="settings"][data-field]')){const fresh=nextSide.querySelector('[data-scope="settings"][data-field="'+input.dataset.field+'"]');if(fresh){if(input.value!==fresh.value)input.value=fresh.value;const label=input.closest('label')?.querySelector('span'),freshLabel=fresh.closest('label')?.querySelector('span');if(label&&freshLabel)label.textContent=freshLabel.textContent;}}
       const horizon=side.querySelector('.horizon-help'),nextHorizon=nextSide.querySelector('.horizon-help');if(horizon&&nextHorizon)horizon.textContent=nextHorizon.textContent;
     }
-    document.querySelectorAll('.main-panel > .notice').forEach(el=>el.remove());
+    document.querySelectorAll('.main-panel > .notice, .simple-workspace > .notice').forEach(el=>el.remove());
     lockEditorControls();
   }
   function mountInputTables(){

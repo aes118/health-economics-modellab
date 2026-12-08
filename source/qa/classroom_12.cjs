@@ -30,8 +30,31 @@ async function main() {
       await control.fill(value);
       await control.press('Tab');
     }
-    await openExample('hiv_decision_markov');
+    const workspace=page.locator('.simple-workspace');
+    const notes=workspace.locator('details.notice');
+    async function checkNotes() {
+      const expected=(await result()).warnings;
+      assert.ok(expected.length>0);
+      assert.equal(await notes.count(),1);
+      assert.equal(await notes.evaluate(el=>el.previousElementSibling?.id),'simple-settings');
+      assert.deepEqual(await notes.locator('li').allTextContents(),expected);
+      assert.equal(await notes.locator('li').first().isVisible(),false);
+      const summary=notes.locator('summary');
+      await summary.focus();await summary.press('Enter');
+      assert.equal(await notes.locator('li').first().isVisible(),true);
+      await summary.press('Enter');
+      assert.equal(await notes.locator('li').first().isVisible(),false);
+    }
+
+    await openExample('hiv_monotherapy');
+    assert.equal(await notes.count(),0);
+    await edit(page.getByLabel('Cycle length (years)',{exact:true}),'0.5');
+    await nav('results');await nav('build');await checkNotes();
+
+    await openExample('migraine_tree');await checkNotes();
+    await openExample('hiv_decision_markov');await checkNotes();
     await edit(page.getByLabel('Number of cycles',{exact:true}),'3');
+    assert.equal(await notes.count(),0);
     let model=await project();
     assert.deepEqual(model.strategies.map(s=>s.tree.markovModel.settings.cycles),[3,3]);
     assert.equal(model.settings.cycles,3);
@@ -96,10 +119,18 @@ async function main() {
     const pending=page.waitForEvent('filechooser');await action('import');await(await pending).setFiles({name:'incomplete.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(model))});
     await page.getByRole('dialog',{name:'Open an unfinished model?'}).waitFor();
     await click('#open-json-draft');assert.equal((await project()).strategies[0].tree.children[0].prob,'');
+    await nav('results');assert.equal((await result()).valid,false);
+    await nav('build');
+    const alert=workspace.getByRole('alert').filter({hasText:'Please check these model inputs'});
+    assert.equal(await alert.isVisible(),true);
+    assert.ok(await alert.evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('student-pathways')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    await checkNotes();
+    await edit(page.locator('input[data-pw-field="prob"]').first(),retained);
+    assert.equal(await alert.count(),0);assert.equal(await notes.count(),0);
+    console.log('PASS notes follow settings and toggle in all three modes, while errors appear above the editor and stale notices clear on edit');
     console.log('PASS rejected edits survive navigation and save, incomplete JSON opens for repair');
 
     await openExample('procedure_follow_up');await nav('results');
-    await page.getByRole('tab',{name:'Economic comparison',exact:true}).click();
     await page.getByRole('tab',{name:'Economic comparison',exact:true}).click();
     const labels=await page.locator('.chart-card').filter({has:page.getByRole('heading',{name:'Cost-effectiveness comparison',exact:true})}).locator('svg text').evaluateAll(els=>els.filter(e=>e.getAttribute('text-anchor')==='middle'&&e.getAttribute('fill')==='#597080').map(e=>e.textContent));
     assert.ok(labels.length>=3);assert.equal(new Set(labels).size,labels.length);
