@@ -102,7 +102,7 @@ async function main() {
       await checkStrategyBarLayout();
       assert.equal(await page.locator('[data-pw-strategy]').count(),0);
       assert.deepEqual(await nav('build').innerText(),'Build model');
-      assert.deepEqual(await page.locator('.main-nav [data-tab]').allTextContents(),['Build model','Results']);
+      assert.deepEqual(await page.locator('.main-nav [data-tab]').allTextContents(),['Build model','Results','Sensitivity']);
       assert.ok(await bar.evaluate(el=>el.parentElement.querySelector('h2').nextElementSibling===el));
       const second=p.strategies[1];
       await selector.focus();await selector.press('End');

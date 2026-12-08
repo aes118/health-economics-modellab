@@ -81,7 +81,7 @@ async function main() {
     await newModel('tree');
     const tree = await project();
     await narrowScreen();
-    assert.deepEqual(await page.locator('.main-nav [data-tab]').allTextContents(), ['Build model', 'Results']);
+    assert.deepEqual(await page.locator('.main-nav [data-tab]').allTextContents(), ['Build model', 'Results', 'Sensitivity']);
     const [arm, other] = tree.strategies;
     await page.locator('#simple-strategy').selectOption(other.id);
     await enter(branchField(other.tree.children[0].id, 'prob'), 50);

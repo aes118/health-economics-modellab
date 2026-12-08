@@ -11,11 +11,11 @@ SRC = ROOT / "src"
 OUT = ROOT / "deliverables"
 OUT.mkdir(exist_ok=True)
 
-css = "\n".join((SRC / name).read_text(encoding="utf-8") for name in ("styles.css", "inputs.css", "wizard.css", "results.css", "workspace.css", "student.css", "pathways.css", "simple.css"))
+css = "\n".join((SRC / name).read_text(encoding="utf-8") for name in ("styles.css", "inputs.css", "wizard.css", "results.css", "workspace.css", "student.css", "pathways.css", "simple.css", "student-sensitivity.css"))
 body = (SRC / "shell.html").read_text(encoding="utf-8")
 scripts = []
 script_paths = [ROOT / "vendor" / name for name in ("exceljs.min.js", "pptxgen.bundle.js")]
-script_paths += [SRC / name for name in ("engine.js", "templates.js", "charts.js", "inputs.js", "wizard.js", "legal.js", "exports.js", "student.js", "pathways.js", "simple-fields.js", "simple-markov.js", "simple-tree.js", "app.js")]
+script_paths += [SRC / name for name in ("engine.js", "templates.js", "charts.js", "inputs.js", "wizard.js", "legal.js", "exports.js", "student.js", "pathways.js", "simple-fields.js", "simple-markov.js", "simple-tree.js", "sensitivity-inputs.js", "sensitivity-analysis.js", "student-sensitivity.js", "app.js")]
 for script_path in script_paths:
     name = script_path.name
     content = script_path.read_text(encoding="utf-8").replace("</script", "<\\/script")
@@ -39,6 +39,6 @@ html = """<!doctype html>
 
 destination = OUT / "Health_Economics_ModelLab.html"
 destination.write_bytes(html.encode("utf-8"))
-manifest = {"app": destination.name, "version": "0.13.4", "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(), "bytes": destination.stat().st_size}
+manifest = {"app": destination.name, "version": "0.14.0-preview.1", "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(), "bytes": destination.stat().st_size}
 (OUT / "build_manifest.json").write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
 print(json.dumps(manifest))

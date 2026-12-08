@@ -1,5 +1,5 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.13.4 | Anderson E. Stanciole
+Quickstart | Version 0.14.0-preview.1 | Anderson E. Stanciole
 
 OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.
@@ -31,6 +31,13 @@ the parent when offered to keep the cost and outcome formulas. Undo restores the
 Results opens on the tree and shows each complete outcome payoff and the probability-weighted
 values at earlier events. Preferred marks the highest net monetary benefit
 at your willingness-to-pay threshold.
+
+SENSITIVITY
+Open Sensitivity and choose an input by its name in the model. Enter a low
+and high value to run one-way analysis, or name a scenario and change several
+inputs together. A standalone cohort reports its own cost and health outcome.
+For a comparison, check the selected strategies and the units. Save model JSON
+to keep named scenarios alongside the base case.
 
 MARKOV MODEL
 Use this mode to follow one cohort over time. In its state table, enter starting
