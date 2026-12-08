@@ -257,7 +257,42 @@
     p.description = 'Compare monotherapy with combination treatment at an explicit decision node, with the checked HIV Markov process in each branch.';
     return p;
   }
-  const constructors = [hiv, migraine, treatment, diagnostic, vaccine, blankMarkov, blankTree, blankMarkovSingle, blankHybrid, hivDecisionMarkov];
+  function recovery() {
+    const p=base('recovery_markov','Recovery after discharge','markov',
+      'Follow 1,000 patients through recovery over two annual cycles.');
+    Object.assign(p.settings,{cycles:2,discountCost:0,discountEffect:0});
+    p.states=[
+      {id:'recovering',name:'Recovering',initial:'1',cost:'1000',utility:'0.65',death:false},
+      {id:'recovered',name:'Recovered',initial:'0',cost:'200',utility:'0.9',death:false},
+      {id:'dead',name:'Death',initial:'0',cost:'0',utility:'0',death:true}
+    ];
+    p.strategies=[strategy('follow_up','Follow-up care',{transitions:{
+      recovering:{recovering:'auto',recovered:'0.25',dead:'0.05'},
+      recovered:{recovering:'0',recovered:'auto',dead:'0.02'},
+      dead:{recovering:'0',recovered:'0',dead:'1'}
+    }})];
+    p.notes='Illustrative classroom assumptions. Of the 1,000 people starting in recovery, 250 are recovered after one year and 420 after two years.';
+    p.provenance='ModelLab teaching exercise with hypothetical inputs.';
+    return p;
+  }
+
+  function procedureFollowUp() {
+    const p=base('procedure_follow_up','Procedure and follow-up','tree',
+      'Compare two procedures. Patients who survive the procedure enter a two-year recovery cohort.');
+    p.modelKind='hybrid';
+    Object.assign(p.settings,{cycles:2,discountCost:0,discountEffect:0});
+    const pathways=[['standard','Standard procedure','0.95','500'],['alternative','Alternative procedure','0.98','750']];
+    p.strategies=pathways.map(([id,name,survival,initialCost])=>strategy(id,name,{initialCost,
+      tree:node(id+'_event','Procedure outcome','chance',{children:[
+        node(id+'_follow_up','Survived procedure','markov',{prob:survival,markovModel:recovery()}),
+        node(id+'_death','Died during procedure','terminal',{prob:'auto'})
+      ]})
+    }));
+    p.notes='Illustrative classroom assumptions. The procedure cost applies to everyone. Immediate deaths have no subsequent costs or QALYs. Per 1,000 patients, 950 or 980 enter the same recovery process.';
+    p.provenance='ModelLab teaching exercise with hypothetical inputs.';
+    return p;
+  }
+  const constructors = [hiv, migraine, treatment, diagnostic, vaccine, blankMarkov, blankTree, blankMarkovSingle, blankHybrid, hivDecisionMarkov, recovery, procedureFollowUp];
   const all = () => constructors.map((create) => create());
   global.ModelTemplates = {all, list: all, get: (id) => all().find((p) => p.id === id) || null, asDecisionMarkov};
   if (global.ModelEngine) global.ModelEngine.templates = all;

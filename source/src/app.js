@@ -43,21 +43,26 @@
       '</div>'+editorSwitch()+'</details>';
   }
 
+  function strategyBar() {
+    const p=state.project, arm=strategy();
+    const name=field('Strategy name',arm.name,'id="simple-arm-name"');
+    const initial='<label><span>Initial strategy cost ('+esc(p.settings.currency)+')</span>'+
+      window.SimpleFields.input(arm.initialCost ?? 0, {label:'Initial strategy cost', env:window.SimpleFields.env(p),
+        attrs:'id="simple-arm-cost"'})+'</label>';
+    return '<section class="simple-strategies card" aria-label="Strategy controls">'+
+      select('Strategy',arm.id,p.strategies.map(s=>[s.id,s.name]),'id="simple-strategy" aria-label="Strategy"')+
+      '<button class="btn small" data-action="add-strategy" title="Start with a copy of the selected strategy">Add strategy</button>'+
+      '<details class="simple-arm-settings" data-arm="'+esc(arm.id)+'" '+
+        ($('.simple-arm-settings')?.open && $('.simple-arm-settings').dataset.arm===arm.id?'open':'')+'><summary>Strategy settings</summary><div class="field-grid">'+name+initial+'</div>'+
+      (p.strategies.length>1?'<button class="btn small" data-action="delete-strategy">Remove strategy</button>':'')+
+      '</details></section>';
+  }
+
   function simpleBuild() {
-    const p=state.project;
-    let content='<div id="student-pathways"></div>';
-    if (p.type==='markov') {
-      const arms=p.strategies.map(s=>[s.id,s.name]);
-      content='<section class="simple-strategies card">'+
-        select('Strategy',strategy().id,arms,'id="simple-strategy"')+
-        '<div class="simple-strategy-actions"><button class="btn small" data-action="add-strategy">Add strategy</button>'+
-        '<details><summary>Strategy settings</summary>'+
-        field('Strategy name',strategy().name,'data-scope="strategy" data-field="name"')+
-        (arms.length>1?'<button class="btn small" data-action="delete-strategy">Remove strategy</button>':'')+
-        '</details></div></section><div id="simple-markov"></div>';
-    }
-    return '<div class="simple-workspace"><h2>'+esc(p.type==='markov'?'Markov model':isHybrid()?'Decision tree + Markov':'Decision tree')+
-      '</h2>'+notice()+content+simpleSettings()+'</div>';
+    const markov=state.project.type==='markov';
+    return '<div class="simple-workspace"><h2>'+(markov?'Markov model':isHybrid()?'Decision tree + Markov':'Decision tree')+
+      '</h2>'+strategyBar()+notice()+(markov?'<div id="simple-markov"></div>':'<div id="student-pathways"></div>')+
+      simpleSettings()+'</div>';
   }
 
   function commitStudentProject(next, selection={}) {
@@ -245,7 +250,7 @@
   function select(label,value,options,attrs=''){return '<label><span>'+esc(label)+'</span><select '+attrs+'>'+options.map(o=>'<option value="'+esc(o[0])+'" '+(String(value)===String(o[0])?'selected':'')+' '+(o[2]?'disabled':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';}
   function notice(){return (state.errors.length?'<div class="notice error" role="alert"><strong>Please check these model inputs</strong><ul>'+state.errors.map(e=>'<li>'+esc(typeof e==='string'?e:e.message||JSON.stringify(e))+'</li>').join('')+'</ul></div>':'')+(state.warnings.length?'<details class="notice"><summary>'+state.warnings.length+' modelling note'+(state.warnings.length===1?'':'s')+'</summary><ul>'+state.warnings.map(e=>'<li>'+esc(typeof e==='string'?e:e.message||JSON.stringify(e))+'</li>').join('')+'</ul></details>':'');}
   function header(){const p=state.project;return '<a class="skip-workspace" href="#workspace-main">Skip to workspace</a><header class="app-header"><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 8h7m4 0h7M7 24h7m4 0h7M16 10v12" stroke="#88d3db" stroke-width="2"/><circle cx="6" cy="8" r="3" fill="#fff"/><circle cx="26" cy="8" r="3" fill="#fff"/><circle cx="6" cy="24" r="3" fill="#fff"/><circle cx="26" cy="24" r="3" fill="#fff"/><rect x="12" y="4" width="8" height="8" rx="2" fill="#88d3db"/><rect x="12" y="20" width="8" height="8" rx="2" fill="#88d3db"/></svg></div><div><strong>ModelLab</strong><small>Health economics</small></div></div><div class="header-tools"><button class="btn" data-action="new">Start a model</button><button class="btn" data-action="examples">Examples</button><button class="btn" data-action="import">Open model</button><button class="btn" data-action="save">Save model JSON</button><button class="btn" data-action="export-menu">Export</button></div></header>'+
-    '<section class="project-bar"><div class="project-meta"><input class="project-title" aria-label="Model name" data-scope="project" data-field="name" value="'+esc(p.name)+'"><div class="project-subline"><span class="pill teal">'+(p.type==='markov'?'Markov cohort':isHybrid(p)?'Decision tree + Markov':'Decision tree')+'</span><span>'+p.strategies.length+(p.strategies.length===1?' strategy':' strategies')+'</span><span>'+esc(state.autosave)+'</span><span class="pill '+(state.stale?'amber':'')+'">'+(state.errors.length&&!state.result?.valid?'Check inputs':state.stale?(simpleView()?'Inputs changed':'Inputs changed · rerun'):state.result?.valid?'Results current':'Ready to build')+'</span></div></div><div class="project-actions"><button class="btn icon" data-action="undo" title="Undo" aria-label="Undo" '+(!state.history.length||state.busy?'disabled':'')+'>↶</button><button class="btn icon" data-action="redo" title="Redo" aria-label="Redo" '+(!state.future.length||state.busy?'disabled':'')+'>↷</button>'+(simpleView()?'':'<button class="btn primary" data-action="run" '+(state.busy?'disabled':'')+'>▶ Run analysis</button>')+'</div></section>'+
+    '<section class="project-bar"><div class="project-meta"><input class="project-title" aria-label="Model name" data-scope="project" data-field="name" value="'+esc(p.name)+'"><div class="project-subline"><span class="pill teal">'+(p.type==='markov'?'Markov model':isHybrid(p)?'Decision tree + Markov':'Decision tree')+'</span><span>'+p.strategies.length+(p.strategies.length===1?' strategy':' strategies')+'</span><span>'+esc(state.autosave)+'</span><span class="pill '+(state.stale?'amber':'')+'">'+(state.errors.length&&!state.result?.valid?'Check inputs':state.stale?(simpleView()?'Inputs changed':'Inputs changed · rerun'):state.result?.valid?'Results current':'Ready to build')+'</span></div></div><div class="project-actions"><button class="btn icon" data-action="undo" title="Undo" aria-label="Undo" '+(!state.history.length||state.busy?'disabled':'')+'>↶</button><button class="btn icon" data-action="redo" title="Redo" aria-label="Redo" '+(!state.future.length||state.busy?'disabled':'')+'>↷</button>'+(simpleView()?'':'<button class="btn primary" data-action="run" '+(state.busy?'disabled':'')+'>▶ Run analysis</button>')+'</div></section>'+
     branchBanner()+'<nav class="main-nav" aria-label="Main navigation">'+[['build','Build model'],['results','Results'],['sensitivity','Sensitivity'],['guide','Guide'],['about','About &amp; licence']].filter(t=>simpleView()?['build','results'].includes(t[0]):t[0]!=='sensitivity'||fullEditor).map(t=>'<button data-tab="'+t[0]+'" '+(simpleView() && t[0]==='results'?'data-action="run"':'')+' class="'+(state.tab===t[0]?'active':'')+'" aria-current="'+(state.tab===t[0]?'page':'false')+'">'+t[1]+'</button>').join('')+'</nav>';}
   function sidebar(){const p=state.project,s=p.settings;return '<aside class="side-panel"><section class="side-section"><div class="section-eyebrow">'+(p.type==='markov'&&p.strategies.length===1?'Cohort':'Strategies to compare')+'</div><div class="strategy-list">'+p.strategies.map((x,i)=>'<button class="strategy-button '+(x.id===state.strategyId&&!(state.buildTab==='inputs'&&state.inputStrategyId==='all')?'active':'')+'" aria-current="'+(x.id===state.strategyId&&!(state.buildTab==='inputs'&&state.inputStrategyId==='all')?'true':'false')+'" data-strategy="'+esc(x.id)+'"><span class="strategy-number">'+(i+1)+'</span><span class="strategy-name">'+esc(x.name)+'</span></button>').join('')+'</div><div class="sidebar-actions"><button class="btn small" data-action="add-strategy">+ Add</button><button class="btn small" data-action="clone-strategy">Duplicate</button><button class="btn small quiet" data-action="delete-strategy" '+(p.strategies.length<2?'disabled':'')+' title="Remove selected strategy">Remove</button></div><p class="sidebar-note">'+strategySidebarNote()+'</p></section><section class="side-section"><details class="settings-card" '+(window.innerWidth>450?'open':'')+'><summary>Evaluation settings</summary>'+select('Outcome',s.outcome,p.type==='tree'&&!isHybrid(p)?[['qalys','QALYs'],['lifeYears','Life-years'],['custom','Custom outcome / expected utility']]:[['qalys','QALYs'],['lifeYears','Life-years']],'data-scope="settings" data-field="outcome"')+
     (p.type==='tree'&&s.outcome==='custom'?field('Outcome label',s.outcomeLabel||'Outcome','maxlength="60" data-scope="settings" data-field="outcomeLabel"')+field('One outcome unit',s.outcomeUnit||'outcome unit','maxlength="40" data-scope="settings" data-field="outcomeUnit"')+'<p class="help custom-outcome-help">Enter direct payoffs in these units. A per-attack utility score is not a QALY without a duration.</p>':'')+
@@ -541,7 +546,40 @@
       '<button class="btn" data-new-type="tree">Decision tree</button><button class="btn" data-new-type="markov">Markov model</button><button class="btn" data-new-type="hybrid">Decision tree + Markov</button></div></details>'+recoveryControl());
   }
 
-  function chooseExamples(){const list=templates().filter(t=>!String(t.id||'').startsWith('blank'));modal('Start from a worked example','<p class="muted">Use examples to learn the controls, then adapt the structure and inputs. The HIV and migraine models reproduce supplied teaching cases. Other examples use illustrative values.</p><div class="template-grid">'+list.map((t,i)=>'<button class="template-card" data-template="'+esc(t.id||String(i))+'"><span class="pill teal">'+(t.type==='markov'?'Markov':isHybrid(t)?'Decision tree + Markov':'Decision tree')+'</span><strong>'+esc(t.name)+'</strong><p>'+esc(t.description||'Editable example model')+'</p></button>').join('')+'</div>');}
+  function chooseExamples() {
+    const list=templates().filter(t=>!t.id.startsWith('blank'));
+    const groups=[
+      {key:'tree',name:'Decision tree',featured:['treatment_tree','migraine_tree']},
+      {key:'markov',name:'Markov model',featured:['recovery_markov','hiv_markov']},
+      {key:'hybrid',name:'Decision tree + Markov',featured:['procedure_follow_up','hiv_decision_markov']}
+    ];
+    const titles={
+      treatment_tree:'Treatment success and failure',migraine_tree:'Migraine treatment',
+      diagnostic_tree:'Diagnostic testing',vaccine_tree:'Vaccination',
+      hiv_markov:'HIV treatment over time',hiv_decision_markov:'HIV treatment by strategy'
+    };
+    const summaries={
+      treatment_tree:'Compare a new treatment with current care using two possible outcomes.',
+      migraine_tree:'Trace relief, recurrence and emergency care after a migraine attack.',
+      hiv_markov:'Compare two HIV treatments over 20 annual cycles.',
+      hiv_decision_markov:'Follow each treatment choice into its own HIV cohort.'
+    };
+    function card(t) {
+      return '<button type="button" class="example-card" data-template="'+esc(t.id)+'"><strong>'+
+        esc(titles[t.id] || t.name)+'</strong><span>'+esc(summaries[t.id] || t.description)+'</span></button>';
+    }
+    function band({key,name,featured}) {
+      const members=list.filter(t=>(t.type==='markov'?'markov':isHybrid(t)?'hybrid':'tree')===key);
+      const first=featured.map(id=>members.find(t=>t.id===id)).filter(Boolean);
+      const more=members.filter(t=>!first.includes(t));
+      return '<section class="example-band example-'+key+'" aria-labelledby="examples-'+key+'"><h3 id="examples-'+key+'">'+
+        esc(name)+'</h3><div class="example-cards">'+first.map(card).join('')+'</div>'+
+        (more.length?'<details><summary>More '+esc(name.toLowerCase())+' examples ('+more.length+')</summary>'+
+          '<div class="example-cards">'+more.map(card).join('')+'</div></details>':'')+'</section>';
+    }
+    modal('Worked examples','<div class="examples-gallery">'+groups.map(band).join('')+
+      '</div><p class="examples-note">HIV and migraine use course data. The other examples use illustrative values.</p>');
+  }
   function replaceConfirm(){return !state.project||pristineStarter||confirm('Replace the current model? Save the current model as JSON or Excel first if you want to keep this version.');}
   function duplicateTree(n){const v=copy(n);function ids(x){x.id=uid('node');x.children?.forEach(ids);}ids(v);return v;}
   function newNode(type,prob='0'){const n={id:uid('node'),type,name:type==='markov'?'Markov cohort':type==='terminal'?'New outcome':type==='decision'?'New decision':'New event',prob,cost:'0',effect:'0',time:'0',payoffMode:'direct',utility:'1',years:'1',children:[]};if(type==='markov')n.markovModel=blankBranch();return n;}
@@ -664,7 +702,24 @@
   }
 
   document.addEventListener('change',event=>{const el=event.target;if(wizardOpen()||el.closest?.('#wizard-root')||el.closest?.('#model-input-tables'))return;if(!state.project)return;if(state.busy||state.ioBusy){if(el.id==='import-file')el.value='';render();return;}if(el.id==='import-file'){const file=el.files?.[0];el.value='';if(file)importFile(file);return;}
-    if(el.id==='simple-strategy'){state.strategyId=el.value;render();return;}
+    if(el.id==='simple-strategy'){
+      state.strategyId=el.value;state.nodeId=strategy().tree?.id || null;state.inputStrategyId=null;
+      render();$('#simple-strategy')?.focus({preventScroll:true});return;
+    }
+    if(el.id==='simple-arm-name'||el.id==='simple-arm-cost'){
+      const arm=strategy(), name=el.id==='simple-arm-name';
+      if(!name && el.value===el.dataset.originalDisplay)return;
+      const value=name?el.value.trim():window.SimpleFields.read(el);
+      if(value===null || value===''){el.value=name?arm.name:el.dataset.originalDisplay;notify(name?'Enter a strategy name.':'Enter a number for the initial cost.');return;}
+      const key=name?'name':'initialCost';
+      if(String(arm[key])!==value){
+        commit(()=>{arm[key]=value;},{render:false});
+        if(name)$('#simple-strategy').selectedOptions[0].textContent=value;
+        else el.dataset.originalDisplay=el.value;
+        queueEditorRender();
+      }
+      return;
+    }
     if(el.id==='node-picker'){state.nodeId=el.value;render();return;}
     if(el.id==='tree-diagram-view'){state.treeDiagramMode=el.value==='all'?'all':'selected';render();return;}
     if(el.id==='comparator-select'||el.id==='sensitivity-comparator'){const returnToComparison=!!el.closest('[data-economic-panel]');state.comparatorId=el.value;if(state.targetId===state.comparatorId||!state.project.strategies.some(s=>s.id===state.targetId))state.targetId=(state.project.strategies.find(s=>s.id!==state.comparatorId)||state.project.strategies[0]).id;state.owsa=null;state.psa=null;autosave();run(false);
@@ -764,8 +819,22 @@
       autosave();render();return;
     }
     if(action==='toggle-transition-costs'){state.showTransitionCosts=!state.showTransitionCosts;render();return;}
-    if(action==='add-strategy'||action==='clone-strategy'){commit(()=>{const s=copy(strategy());s.id=uid('strategy');s.name=action==='add-strategy'?'New strategy':s.name+' copy';if(s.tree)s.tree=duplicateTree(s.tree);state.project.strategies.push(s);state.strategyId=s.id;state.nodeId=s.tree?.id||null;});notify('Strategy copied. Edit its inputs to define the alternative.');return;}
-    if(action==='delete-strategy'&&state.project.strategies.length>1){if(!confirm('Remove '+strategy().name+'? You can undo this change.'))return;commit(()=>{state.project.strategies=state.project.strategies.filter(s=>s.id!==state.strategyId);state.strategyId=state.project.strategies[0].id;state.comparatorId=state.project.strategies.some(s=>s.id===state.comparatorId)?state.comparatorId:state.strategyId;state.targetId=(state.project.strategies[1]||state.project.strategies[0]).id;});return;}
+    if(action==='add-strategy'||action==='clone-strategy'){
+      const original=strategy();
+      commit(()=>{
+        const arm=copy(original);arm.id=uid('strategy');
+        if(action==='add-strategy'){
+          const names=new Set(state.project.strategies.map(s=>s.name));
+          let number=state.project.strategies.length+1;
+          while(names.has('Strategy '+number))number++;
+          arm.name='Strategy '+number;
+        } else arm.name=original.name+' copy';
+        if(arm.tree)arm.tree=duplicateTree(arm.tree);
+        state.project.strategies.push(arm);state.strategyId=arm.id;state.nodeId=arm.tree?.id || null;
+      });
+      notify('Strategy added using a copy of '+original.name+'.');return;
+    }
+    if(action==='delete-strategy'&&state.project.strategies.length>1){if(!confirm('Remove '+strategy().name+'? You can undo this change.'))return;commit(()=>{state.project.strategies=state.project.strategies.filter(s=>s.id!==state.strategyId);state.strategyId=state.project.strategies[0].id;state.nodeId=strategy().tree?.id || null;state.comparatorId=state.project.strategies.some(s=>s.id===state.comparatorId)?state.comparatorId:state.strategyId;state.targetId=(state.project.strategies[1]||state.project.strategies[0]).id;});return;}
     if(action==='add-state'){commit(()=>{const p=state.project,id=uid('S');p.states.push({id,name:'New state',initial:'0',cost:'0',utility:'1',death:false});for(const s of p.strategies){s.transitions[id]={};for(const st of p.states){if(!s.transitions[st.id])s.transitions[st.id]={};s.transitions[st.id][id]=st.id===id?'auto':'0';if(st.id!==id)s.transitions[id][st.id]='0';}}});return;}
     if(action==='delete-state'&&state.project.states.length>1){const index=Number(button.dataset.i),removed=state.project.states[index];if(!confirm('Remove state '+removed.name+' and its transition entries? Check the remaining initial proportions and transition rows afterward.'))return;commit(()=>{state.project.states.splice(index,1);for(const s of state.project.strategies){for(const key of ['transitions','transitionCosts']){delete s[key][removed.id];Object.values(s[key]).forEach(row=>delete row[removed.id]);}delete s.stateCosts[removed.id];delete s.stateUtilities[removed.id];}});return;}
     if(action==='add-parameter'){commit(()=>{let name='new_parameter',n=2;while(state.project.parameters.some(q=>q.name===name))name='new_parameter_'+n++;state.project.parameters.push({name,value:0,low:0,high:1,distribution:'fixed',sd:0,notes:''});});return;}

@@ -35,7 +35,7 @@ function compact(p, options = {}) {
 function chooseStrategy(id) { const select=host.querySelector('[data-mi-strategy]');assert(select);select.value=id;select.dispatchEvent(new w.Event('change',{bubbles:true})); }
 function details(value) { const checkbox=host.querySelector('[data-mi-show-details]');assert(checkbox);checkbox.checked=value;checkbox.dispatchEvent(new w.Event('change',{bubbles:true})); }
 
-check('all ten templates generate complete, initially valid tables without changing their models', () => {
+check('all twelve templates generate complete, initially valid tables without changing their models', () => {
   for (const p of T.all()) {
     const original = JSON.stringify(p); mount(p);
     assert(controller.validate().valid, p.id + ': ' + controller.validate().errors.join('; '));

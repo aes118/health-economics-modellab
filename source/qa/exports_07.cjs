@@ -44,7 +44,7 @@ async function run() {
     assert.equal(JSON.stringify(restored.project),JSON.stringify(model));
     assert.equal(restored.changes.length,0);
   }
-  console.log('PASS 10 exact input workbook round trips using the offline bundles');
+  console.log('PASS All example and starter input workbook round trips using the offline bundles');
 
   const model = templates.get('hiv_decision_markov');
   // A shared input with more precision than desktop Excel stores.

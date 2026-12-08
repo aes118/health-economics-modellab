@@ -6,6 +6,10 @@ ModelLab is a free, offline teaching tool created by Anderson E. Stanciole. Stud
 
 ### Start a class exercise
 
+All three models use the **Strategy** selector at the top of **Build model**. Choose the arm you want to edit. **Add strategy** makes an independent copy to edit. **Strategy settings** contains its name and initial cost.
+
+**Examples** groups worked models into three labelled bands. Each band offers two examples. Expand **More decision tree examples** for diagnostic testing and vaccination. **Recovery after discharge** and **Procedure and follow-up** use hypothetical figures for teaching.
+
 | Model | First steps |
 | --- | --- |
 | **Decision tree** | Select an event in the diagram. Edit its branches and their probabilities in the table below. Enter costs and health outcomes for endpoints. |
@@ -20,6 +24,6 @@ The [version 0.9 student guide](ModelLab_Student_Guide_v0_9.md) includes worked 
 
 ### For instructors
 
-[Changes, tests and limits in version 0.9](ModelLab_Release_Notes_v0_9.md) · [Example model files](examples/) · [Source and build instructions](source/README.txt) · [Licensing and attribution](LICENSING-AND-NOTICES.txt)
+[Changes and tests in version 0.11](ModelLab_Release_Notes_v0_11.md) · [Example model files](examples/) · [Source and build instructions](source/README.txt) · [Licensing and attribution](LICENSING-AND-NOTICES.txt)
 
 Original software is licensed under MIT. Original explanatory and teaching text is licensed under CC BY 4.0. Third-party materials retain their own terms.

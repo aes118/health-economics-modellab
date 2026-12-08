@@ -83,10 +83,10 @@ async function main() {
     await narrowScreen();
     assert.deepEqual(await page.locator('.main-nav [data-tab]').allTextContents(), ['Build model', 'Results']);
     const [arm, other] = tree.strategies;
-    await page.locator(`[data-pw-strategy="${other.id}"]`).first().click();
+    await page.locator('#simple-strategy').selectOption(other.id);
     await enter(branchField(other.tree.children[0].id, 'prob'), 50);
     const comparator = (await project()).strategies[1];
-    await page.locator(`[data-pw-strategy="${arm.id}"]`).first().click();
+    await page.locator('#simple-strategy').selectOption(arm.id);
     const [good, poor] = arm.tree.children;
     await enter(branchField(good.id, 'prob'), 70);
     await enter(branchField(good.id, 'cost'), 100);
@@ -146,7 +146,7 @@ async function main() {
       const [first, second] = base.strategies;
       const initial = await results();
       await nav('build').click();
-      await page.locator(`[data-pw-strategy="${second.id}"]`).first().click();
+      await page.locator('#simple-strategy').selectOption(second.id);
       await page.locator(`[data-pw-node="${second.tree.id}"]`).first().click();
       await narrowScreen();
       const inner = second.tree.markovModel;

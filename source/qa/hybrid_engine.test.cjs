@@ -26,8 +26,8 @@ function handTree(){
   return p;
 }
 
-test('all ten templates validate, including standalone and hybrid starters',()=>{
-  assert.equal(T.all().length,10);
+test('all twelve templates validate, including standalone and hybrid starters',()=>{
+  assert.equal(T.all().length,12);
   T.all().forEach(p=>valid(E.run(p)));
   const single=T.get('blank_markov_single');assert.equal(single.type,'markov');assert.equal(single.strategies.length,1);
   assert(!E.run(single).warnings.some(s=>/Only one strategy/.test(s)));

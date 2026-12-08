@@ -1,13 +1,20 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.10 | Anderson E. Stanciole
+Quickstart | Version 0.11 | Anderson E. Stanciole
 
 OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.
 Select Start a model and choose a model type, or use Open model to
-continue from a saved file.
+continue from a saved file. All three model types use the same Strategy selector,
+Add strategy button and Strategy settings at the top of Build model.
+Add strategy copies the selected strategy so you can change one assumption
+at a time. Under Strategy settings, edit its name or initial cost.
+
+To start from an example, choose Examples and look under the model type.
+Each band has two featured exercises. Expand More decision tree examples
+for diagnostic testing and vaccination.
 
 DECISION TREE
-Select a strategy and an event in the diagram. The table below shows the
+Choose a strategy above the diagram, then select an event. The table below shows the
 branches that follow that event. Type each probability as a percentage.
 The probabilities leaving a chance event must total 100%.
 

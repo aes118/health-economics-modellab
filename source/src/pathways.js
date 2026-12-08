@@ -153,23 +153,14 @@
     }
     function outlineHTML() {
       if (simple) {
-        const arms=current.strategies.map(s=>{
-          const active=s.id===strategyId;
-          const pick='<button type="button" class="pw-tab" aria-pressed="'+active+'" data-pw-strategy="'+
-            escape(s.id)+'">'+escape(s.name)+'</button>';
-          return '<li><div class="pw-node-line">'+pick+'</div>'+(active?'<ul>'+branchRow(s.tree,null,null)+'</ul>':'')+'</li>';
-        });
-        return '<div class="simple-section-head"><h3>Pathway diagram</h3>'+button('add-strategy','Add strategy')+
-          '</div><div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Decision tree"><li>'+
-          '<div class="pw-node-line">'+symbol('decision')+'<strong>'+escape(current.decisionLabel || 'Choose strategy')+
-          '</strong></div><ul>'+arms.join('')+'</ul></li></ul></div>'+strategyControls();
+        return '<h3>Pathway diagram</h3><div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Pathway for '+
+          escape(strategy().name)+'">'+branchRow(strategy().tree,null,null)+'</ul></div>';
       }
       return '<h3>Branch outline</h3><p class="pw-note">Select a node to edit it. The lines connect each event or decision to its branches.</p>'+
         '<div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Branches for '+escape(strategy().name)+'">'+
         branchRow(strategy().tree,null,null)+'</ul></div>';
     }
     function strategyControls() {
-      if (simple) return global.SimpleTree.strategyControls(current,strategy());
       return '<div class="pw-strategies"><h2>Strategies</h2><div class="pw-tabs" aria-label="Select a strategy">'+
         current.strategies.map(s=>'<button type="button" class="pw-tab" aria-pressed="'+(s.id===strategyId)+'" data-pw-strategy="'+escape(s.id)+'">'+escape(s.name)+'</button>').join('')+
         button('add-strategy','Add strategy','quiet')+'</div><details data-pw-details="strategy"><summary>Strategy settings</summary><div class="pw-fields">'+

@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 1,
+  "id": "procedure_follow_up",
+  "name": "Procedure and follow-up",
+  "type": "tree",
+  "description": "Compare two procedures. Patients who survive the procedure enter a two-year recovery cohort.",
+  "settings": {
+    "cycles": 2,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "USD",
+    "discountCost": 0,
+    "discountEffect": 0,
+    "timing": "end",
+    "outcome": "qalys",
+    "wtp": 20000
+  },
+  "parameters": [],
+  "states": [],
+  "strategies": [
+    {
+      "id": "standard",
+      "name": "Standard procedure",
+      "initialCost": "500",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "standard_event",
+        "name": "Procedure outcome",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "standard_follow_up",
+            "name": "Survived procedure",
+            "type": "markov",
+            "prob": "0.95",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [],
+            "markovModel": {
+              "schemaVersion": 1,
+              "id": "recovery_markov",
+              "name": "Recovery after discharge",
+              "type": "markov",
+              "description": "Follow 1,000 patients through recovery over two annual cycles.",
+              "settings": {
+                "cycles": 2,
+                "cycleLength": 1,
+                "cohort": 1000,
+                "currency": "USD",
+                "discountCost": 0,
+                "discountEffect": 0,
+                "timing": "end",
+                "outcome": "qalys",
+                "wtp": 20000
+              },
+              "parameters": [],
+              "states": [
+                {
+                  "id": "recovering",
+                  "name": "Recovering",
+                  "initial": "1",
+                  "cost": "1000",
+                  "utility": "0.65",
+                  "death": false
+                },
+                {
+                  "id": "recovered",
+                  "name": "Recovered",
+                  "initial": "0",
+                  "cost": "200",
+                  "utility": "0.9",
+                  "death": false
+                },
+                {
+                  "id": "dead",
+                  "name": "Death",
+                  "initial": "0",
+                  "cost": "0",
+                  "utility": "0",
+                  "death": true
+                }
+              ],
+              "strategies": [
+                {
+                  "id": "follow_up",
+                  "name": "Follow-up care",
+                  "initialCost": "0",
+                  "cycleCost": "0",
+                  "transitions": {
+                    "recovering": {
+                      "recovering": "auto",
+                      "recovered": "0.25",
+                      "dead": "0.05"
+                    },
+                    "recovered": {
+                      "recovering": "0",
+                      "recovered": "auto",
+                      "dead": "0.02"
+                    },
+                    "dead": {
+                      "recovering": "0",
+                      "recovered": "0",
+                      "dead": "1"
+                    }
+                  },
+                  "transitionCosts": {},
+                  "stateCosts": {},
+                  "stateUtilities": {}
+                }
+              ],
+              "notes": "Illustrative classroom assumptions. Of the 1,000 people starting in recovery, 250 are recovered after one year and 420 after two years.",
+              "provenance": "ModelLab teaching exercise with hypothetical inputs."
+            }
+          },
+          {
+            "id": "standard_death",
+            "name": "Died during procedure",
+            "type": "terminal",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "alternative",
+      "name": "Alternative procedure",
+      "initialCost": "750",
+      "cycleCost": "0",
+      "transitions": {},
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {},
+      "tree": {
+        "id": "alternative_event",
+        "name": "Procedure outcome",
+        "type": "chance",
+        "prob": "1",
+        "cost": "0",
+        "effect": "0",
+        "time": "0",
+        "payoffMode": "direct",
+        "utility": "1",
+        "years": "1",
+        "children": [
+          {
+            "id": "alternative_follow_up",
+            "name": "Survived procedure",
+            "type": "markov",
+            "prob": "0.98",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": [],
+            "markovModel": {
+              "schemaVersion": 1,
+              "id": "recovery_markov",
+              "name": "Recovery after discharge",
+              "type": "markov",
+              "description": "Follow 1,000 patients through recovery over two annual cycles.",
+              "settings": {
+                "cycles": 2,
+                "cycleLength": 1,
+                "cohort": 1000,
+                "currency": "USD",
+                "discountCost": 0,
+                "discountEffect": 0,
+                "timing": "end",
+                "outcome": "qalys",
+                "wtp": 20000
+              },
+              "parameters": [],
+              "states": [
+                {
+                  "id": "recovering",
+                  "name": "Recovering",
+                  "initial": "1",
+                  "cost": "1000",
+                  "utility": "0.65",
+                  "death": false
+                },
+                {
+                  "id": "recovered",
+                  "name": "Recovered",
+                  "initial": "0",
+                  "cost": "200",
+                  "utility": "0.9",
+                  "death": false
+                },
+                {
+                  "id": "dead",
+                  "name": "Death",
+                  "initial": "0",
+                  "cost": "0",
+                  "utility": "0",
+                  "death": true
+                }
+              ],
+              "strategies": [
+                {
+                  "id": "follow_up",
+                  "name": "Follow-up care",
+                  "initialCost": "0",
+                  "cycleCost": "0",
+                  "transitions": {
+                    "recovering": {
+                      "recovering": "auto",
+                      "recovered": "0.25",
+                      "dead": "0.05"
+                    },
+                    "recovered": {
+                      "recovering": "0",
+                      "recovered": "auto",
+                      "dead": "0.02"
+                    },
+                    "dead": {
+                      "recovering": "0",
+                      "recovered": "0",
+                      "dead": "1"
+                    }
+                  },
+                  "transitionCosts": {},
+                  "stateCosts": {},
+                  "stateUtilities": {}
+                }
+              ],
+              "notes": "Illustrative classroom assumptions. Of the 1,000 people starting in recovery, 250 are recovered after one year and 420 after two years.",
+              "provenance": "ModelLab teaching exercise with hypothetical inputs."
+            }
+          },
+          {
+            "id": "alternative_death",
+            "name": "Died during procedure",
+            "type": "terminal",
+            "prob": "auto",
+            "cost": "0",
+            "effect": "0",
+            "time": "0",
+            "payoffMode": "direct",
+            "utility": "1",
+            "years": "1",
+            "children": []
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "Illustrative classroom assumptions. The procedure cost applies to everyone. Immediate deaths have no subsequent costs or QALYs. Per 1,000 patients, 950 or 980 enter the same recovery process.",
+  "provenance": "ModelLab teaching exercise with hypothetical inputs.",
+  "modelKind": "hybrid"
+}

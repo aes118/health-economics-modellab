@@ -1,6 +1,22 @@
 MODELLAB SOURCE PACKAGE
 
-Release 0.10 | 8 December 2026 | Anderson E. Stanciole
+Release 0.11 | 8 December 2026 | Anderson E. Stanciole
+
+The strategy bar is shared by all three model types in src/app.js. The example
+gallery presents two featured exercises per model type. The hypothetical recovery
+and procedure examples are defined in src/templates.js and in the examples folder.
+Run qa/gallery_11.cjs with Playwright and Chromium to verify the gallery and
+strategy controls against the built app.
+
+CROSS-MODE RELEASE CHECK
+For every student interface change, compare Decision tree, Markov model and
+Decision tree + Markov side by side. Run qa/gallery_11.cjs and qa/simple_editor.cjs
+against the distributable HTML. Check the placement, labels, keyboard access and
+behaviour of the common controls. Exercise switching, adding, renaming and removing
+a strategy, editing its initial cost, Undo, Results, and JSON save and reopen. Verify
+that editing one strategy leaves the other arms intact. Check that embedded cohort
+inputs omit tree-building actions, including in a saved pathway with an earlier event. Only the pathway, state
+or cohort inputs and their applicable outputs should vary with the model type.
 
 REPRODUCE THIS RELEASE
 

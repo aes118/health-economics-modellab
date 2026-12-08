@@ -17,8 +17,8 @@ function tree(strategies) { const p=template('blank_tree'); p.parameters=[]; p.s
 function strategy(id,root,initialCost='0') { return {id,name:id,initialCost,tree:root}; }
 function simpleMarkov() { return {schemaVersion:1,name:'Hand calculation',type:'markov',parameters:[],settings:{cycles:1,cycleLength:1,cohort:1000,currency:'GBP',discountCost:0,discountEffect:0,timing:'end',outcome:'qalys',wtp:20000},states:[{id:'alive',name:'Alive',initial:'1',cost:'100',utility:'.8',death:false},{id:'dead',name:'Dead',initial:'0',cost:'0',utility:'0',death:true}],strategies:[{id:'base',name:'Base',initialCost:'10',cycleCost:'20',transitions:{alive:{alive:'auto',dead:'.2'},dead:{alive:'0',dead:'1'}},transitionCosts:{alive:{dead:'500'}},stateCosts:{},stateUtilities:{}}]}; }
 
-test('all ten templates validate and each call returns independent objects',()=>{
-  const a=E.templates(),b=E.templates(); assert.equal(a.length,10); for(const p of a) valid(E.run(p));
+test('all twelve templates validate and each call returns independent objects',()=>{
+  const a=E.templates(),b=E.templates(); assert.equal(a.length,12); for(const p of a) valid(E.run(p));
   a[0].settings.cycles=1; assert.equal(b[0].settings.cycles,20);
 });
 test('HIV outcomes and full trace agree with independent Python implementation',()=>{

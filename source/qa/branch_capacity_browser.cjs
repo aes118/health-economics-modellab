@@ -51,6 +51,7 @@ async function importFile(page, bytes, name) {
 
 async function assertResults(page) {
   await page.locator('[data-action="run"]').first().click();
+  await page.getByRole('tab',{name:'Pathways',exact:true}).click();
   await page.locator('[data-pathway-results]').waitFor();
   const result = await page.evaluate(() => {
     const run = ModelLab.getResult();

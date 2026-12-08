@@ -24,14 +24,6 @@
     });
   }
 
-  function strategyControls(project, selected) {
-    return '<div class="simple-strategy-actions"><details data-pw-details="strategy"><summary>Strategy settings</summary><div class="pw-fields">' +
-      '<label class="pw-field">Strategy name' + nameField(selected, 'strategyName', 'Strategy name') + '</label>' +
-      '<label class="pw-field">Initial cost (' + escape(project.settings.currency) + ')' +
-      numberField(selected, 'initialCost', 'Initial strategy cost (' + project.settings.currency + ')', project) + '</label></div>' +
-      (project.strategies.length > 1 ? button('delete-strategy', 'Remove strategy') : '') + '</details></div>';
-  }
-
   const percent = value => Number.isFinite(value) ? Number((value * 100).toPrecision(9)) + '%' : '—';
 
   function totalLabel(status, parent) {
@@ -101,12 +93,11 @@
     let actions = '';
     if (group) actions += button('add-branch', chance ? 'Add branch' : 'Add option');
     if (node.type === 'terminal' && hybrid) actions += button('attach-cohort', 'Add Markov cohort');
-    if (node.type === 'markov') actions += button('split-chance', 'Add chance event before cohort');
-    if (node.type === 'terminal' || node.type === 'markov') {
+    if (node.type === 'terminal') {
       actions += '<details data-pw-details="more"><summary>More branch actions</summary>' +
-        button('split-decision', node.type === 'markov' ? 'Add decision before cohort' : 'Add decision') +
+        button('split-decision', 'Add decision') +
         (parent?.children.length > 1 ? button('delete-branch', 'Remove branch') : '') + '</details>';
-    } else if (parent?.children.length > 1) {
+    } else if (group && parent?.children.length > 1) {
       actions += '<details data-pw-details="more"><summary>More branch actions</summary>' +
         button('delete-branch', 'Remove branch') + '</details>';
     }
@@ -121,8 +112,8 @@
     if (nonzero('time')) rewards += '<label class="pw-field">Payoff year' +
       numberField(node, 'time', 'Payoff year', project) + '</label>';
     return titlePath + heading + body + (rewards ? '<div class="pw-fields">' + rewards + '</div>' : '') +
-      '<div class="simple-actions">' + actions + '</div>';
+      (actions ? '<div class="simple-actions">' + actions + '</div>' : '');
   }
 
-  global.SimpleTree = {strategyControls, selectedInputs, totalLabel, percent};
+  global.SimpleTree = {selectedInputs, totalLabel, percent};
 })(typeof window === 'undefined' ? globalThis : window);

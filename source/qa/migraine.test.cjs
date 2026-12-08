@@ -12,8 +12,8 @@ const valid = result => {assert.equal(result.valid, true, result.errors?.join(';
 const invalid = (result, pattern) => {assert.equal(result.valid,false);assert.match(result.errors.join(' '),pattern);};
 function test(name,fn){fn();passed++;console.log('PASS '+name);}
 
-test('all ten independent templates validate',()=>{
-  const first=T.all(),second=T.all();assert.equal(first.length,10);
+test('all twelve independent templates validate',()=>{
+  const first=T.all(),second=T.all();assert.equal(first.length,12);
   first.forEach(p=>valid(E.run(p)));first[1].settings.wtp=999;assert.equal(second[1].settings.wtp,0);
 });
 

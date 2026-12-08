@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "id": "recovery_markov",
+  "name": "Recovery after discharge",
+  "type": "markov",
+  "description": "Follow 1,000 patients through recovery over two annual cycles.",
+  "settings": {
+    "cycles": 2,
+    "cycleLength": 1,
+    "cohort": 1000,
+    "currency": "USD",
+    "discountCost": 0,
+    "discountEffect": 0,
+    "timing": "end",
+    "outcome": "qalys",
+    "wtp": 20000
+  },
+  "parameters": [],
+  "states": [
+    {
+      "id": "recovering",
+      "name": "Recovering",
+      "initial": "1",
+      "cost": "1000",
+      "utility": "0.65",
+      "death": false
+    },
+    {
+      "id": "recovered",
+      "name": "Recovered",
+      "initial": "0",
+      "cost": "200",
+      "utility": "0.9",
+      "death": false
+    },
+    {
+      "id": "dead",
+      "name": "Death",
+      "initial": "0",
+      "cost": "0",
+      "utility": "0",
+      "death": true
+    }
+  ],
+  "strategies": [
+    {
+      "id": "follow_up",
+      "name": "Follow-up care",
+      "initialCost": "0",
+      "cycleCost": "0",
+      "transitions": {
+        "recovering": {
+          "recovering": "auto",
+          "recovered": "0.25",
+          "dead": "0.05"
+        },
+        "recovered": {
+          "recovering": "0",
+          "recovered": "auto",
+          "dead": "0.02"
+        },
+        "dead": {
+          "recovering": "0",
+          "recovered": "0",
+          "dead": "1"
+        }
+      },
+      "transitionCosts": {},
+      "stateCosts": {},
+      "stateUtilities": {}
+    }
+  ],
+  "notes": "Illustrative classroom assumptions. Of the 1,000 people starting in recovery, 250 are recovered after one year and 420 after two years.",
+  "provenance": "ModelLab teaching exercise with hypothetical inputs."
+}

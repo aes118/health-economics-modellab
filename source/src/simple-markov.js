@@ -123,7 +123,7 @@
         states.map(st=>matrixRow(st,states,arm,environment)).join('')+'</tbody></table></div>'+
         '<div class="simple-section-head"><h3>Cohort settings</h3></div><div class="simple-markov-settings">'+
         countField('Number of cycles','cycles',model.settings?.cycles ?? 20)+countField('Cycle length (years)','cycleLength',dt)+
-        '<label>One-off cohort cost ('+esc(currency)+')'+newField(arm.initialCost ?? 0,'initialCost','One-off cohort cost',{cycle:0})+'</label>'+
+        (options.nodeId?'<label>One-off cohort cost ('+esc(currency)+')'+newField(arm.initialCost ?? 0,'initialCost','One-off cohort cost',{cycle:0})+'</label>':'')+
         '<label>Treatment cost per cycle while alive ('+esc(currency)+')'+newField(arm.cycleCost ?? 0,'cycleCost','Treatment cost per cycle while alive',{scale:dt})+
         '</label></div><p role="status" data-sm-feedback></p></section>';
       if (target === host) drawDiagram();
