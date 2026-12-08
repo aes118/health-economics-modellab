@@ -2,12 +2,12 @@
 (function (global) {
   'use strict';
   global.ModelLabLegal = Object.freeze({
-  "version": "0.9",
+  "version": "0.10",
   "creator": "Anderson E. Stanciole",
   "year": 2026,
   "appName": "Health Economics ModelLab",
-  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.9) [Computer software].",
-  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.9), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
+  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.10) [Computer software].",
+  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.10), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
   "purpose": "Developed by Anderson E. Stanciole for academic teaching and student projects in health economics. Students and other users are encouraged to continue using, adapting and sharing ModelLab beyond the course.",
   "permissions": "You may use, modify and share the tool for academic, research, professional and commercial purposes under the licences below. Its educational purpose does not limit these permissions.",
   "disclaimer": [

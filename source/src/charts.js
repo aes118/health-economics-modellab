@@ -39,8 +39,8 @@
     for(let v=start;v<=hi+step*1e-8&&values.length<20;v+=step)values.push(Math.abs(v)<step*1e-8?0:v);
     return values.length?values:[lo,hi];
   }
-  function svgStart(id,title,width,height,description='') {
-    return `<svg id="${esc(id)}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="${esc(id)}-title ${esc(id)}-desc" style="display:block;width:100%;height:auto;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#fff"><title id="${esc(id)}-title">${esc(title)}</title><desc id="${esc(id)}-desc">${esc(description||title)}</desc><rect x="0" y="0" width="${width}" height="${height}" fill="#fff"/>`;
+  function svgStart(id,title,width,height,description='',role='img') {
+    return `<svg id="${esc(id)}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="${role}" aria-labelledby="${esc(id)}-title ${esc(id)}-desc" style="display:block;width:100%;height:auto;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#fff"><title id="${esc(id)}-title">${esc(title)}</title><desc id="${esc(id)}-desc">${esc(description||title)}</desc><rect x="0" y="0" width="${width}" height="${height}" fill="#fff"/>`;
   }
   function text(x,y,label,attrs='') { return `<text x="${x}" y="${y}" ${/\bfill=/.test(attrs)?'':`fill="${INK}"`} ${/\bfont-size=/.test(attrs)?'':'font-size="11"'} ${attrs}>${esc(label)}</text>`; }
   function plotFrame(id,title,{xDomain,yDomain,xLabel,yLabel,xFormat=short,yFormat=short,xTicks,description,width=700,height=390,bottom=72}) {
@@ -530,7 +530,9 @@
     ],{open:true,note:'Differences are strategy minus '+comparator.name+'. Positive incremental NMB favours the strategy. A positive ICER for a less effective, cheaper strategy measures savings per unit of outcome forgone. For dominance or equal outcomes, use the cost and outcome differences.'});
     if(result.frontier?.points?.length)html+=table('Efficient frontier',result.frontier.points,[{key:'name',label:'Strategy'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,4)},{key:'incrementalICER',label:`Sequential ICER (${cur}/${outcomeUnit(project)})`,format:v=>num(v,2)}],{open:results.length>2,note:'Strategies ordered by effectiveness after removing strong and extended dominance. Each sequential ICER compares with the previous strategy on this frontier; it can differ from the comparator-based ICER above.'});
     html+='<div class="chart-grid">'+ceaPlot(project,result)+nmbPlot(project,result)+'</div>';}
-    panels.push({economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html});
+    const economics={economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html};
+    if (options.economicFirst) panels.unshift(economics);
+    else panels.push(economics);
     html='';
     if(detailedViews && project.type==='markov') {
       html+=markovResultsHTML(project,results);
@@ -652,21 +654,40 @@
     const label=(s,dy)=>text(x,y+dy,s,'font-weight="600" font-size="11"');
     return second?label(value.slice(0,split),-8)+label(shortened(second,limit),6):label(value,0);
   }
-  function markovDiagram(project,strategy) {
+  function markovDiagram(project,strategy,options={}) {
+    const interactive = !!(options.onSelectState || options.onSelectTransition);
     const states=project.states||[],n=states.length,id='ml-diagram-'+(++serial);if(!n)return '<div class="empty-state">Add states to draw the Markov model.</div>';
     if(n>25)return `<div class="empty-state"><h3>${n} health states</h3><p>The transition matrix gives the clearest view of a model of this size. It contains every state and transition expression; the circular diagram is available for up to 25 states.</p></div>`;
     const radius=n<=4?165:Math.max(190,n*25),width=Math.max(700,radius*2+300),height=Math.max(530,radius*2+240),cx=width/2,cy=height/2;
     const nodes=states.map((s,i)=>({...s,index:i,x:cx+Math.cos(-Math.PI/2+i*2*Math.PI/n)*radius,y:cy+Math.sin(-Math.PI/2+i*2*Math.PI/n)*radius}));
     const env=diagramEnvironment(project),edges=[];
+    let timeDependent=false;
     nodes.forEach(from=>{
-      const row=strategy.transitions?.[from.id]||{},values={};let sum=0,auto=[];
-      nodes.forEach(to=>{const expr=row[to.id]??(from.id===to.id?'auto':'0');if(String(expr).trim().toLowerCase()==='auto'){auto.push(to.id);return;}const v=evaluate(expr,env);values[to.id]=v;if(finite(v))sum+=v;});
-      if(auto.length===1)values[auto[0]]=1-sum;
-      nodes.forEach(to=>{const v=values[to.id],expr=row[to.id]??(from.id===to.id?'auto':'0');if(finite(v)&&Math.abs(v)<1e-12)return;edges.push({from,to,value:v,expr});});
+      const row=strategy.transitions?.[from.id]||{},values=Object.create(null),auto=[];
+      let sum=0;
+      const expression = to => row[to.id] ?? (from.id===to.id?'auto':'0');
+      nodes.forEach(to=>{
+        const expr=String(expression(to)).trim();
+        if(expr.toLowerCase()==='auto'){auto.push(to.id);return;}
+        if(/\b(?:cycle|t)\b/.test(expr))timeDependent=true;
+        const v=interactive && expr==='' ? null : evaluate(expr,env);
+        values[to.id]=v;
+        if(finite(v))sum+=v;
+      });
+      if(auto.length===1 && Object.values(values).every(finite))values[auto[0]]=1-sum;
+      nodes.forEach(to=>{
+        const value=values[to.id];
+        if(finite(value) ? Math.abs(value)<1e-12 : interactive)return;
+        edges.push({from,to,value,expr:expression(to)});
+      });
     });
     const edgeSet=new Set(edges.map(e=>e.from.id+'\u0000'+e.to.id)),dense=edges.length>n*3.5||n>10;
     const boundary=(ux,uy,pad=0)=>Math.min(Math.abs(ux)>1e-9?69/Math.abs(ux):Infinity,Math.abs(uy)>1e-9?29/Math.abs(uy):Infinity)+pad;
-    let html=svgStart(id,'Markov states and transitions',width,height,'First-cycle transition diagram. The transition matrix is the complete editable specification.');
+    const valueLabel = v => interactive ? num(100 * v, 4) + '%' : num(v, 3);
+    const description = interactive
+      ? 'First-cycle transition probabilities. Select a state or arrow to edit its table entry below.'
+      : 'First-cycle transition diagram. The transition matrix is the complete editable specification.';
+    let html=svgStart(id,'Markov states and transitions',width,height,description,interactive ? 'group' : 'img');
     html+=`<defs><marker id="${id}-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8ba0ac"/></marker></defs>`;
     edges.forEach(({from:a,to:b,value,expr})=>{
       let d,lx,ly;
@@ -678,10 +699,27 @@
         const t=.37+((a.index*7+b.index*3)%5)*.05,q=1-t;
         d=`M${startX},${startY} Q${mx},${my} ${endX},${endY}`;lx=q*q*startX+2*q*t*mx+t*t*endX;ly=q*q*startY+2*q*t*my+t*t*endY-5;
       }
-      html+=`<path d="${d}" fill="none" stroke="#8ba0ac" stroke-width="1.6" marker-end="url(#${id}-arrow)"><title>${esc(a.name)} to ${esc(b.name)}: ${esc(expr)}${finite(value)?' = '+esc(num(value,4)):''}</title></path>`;
-      if(!dense)html+=`<text x="${lx}" y="${ly}" text-anchor="middle" fill="${MUTED}" font-size="10" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(finite(value)?num(value,3):shortened(expr,15))}</text>`;
+      const title = a.name + ' to ' + b.name + ': ' +
+        (interactive ? (finite(value) ? valueLabel(value) : 'Value unavailable') : (expr + (finite(value) ? ' = ' + num(value,4) : '')));
+      if (options.onSelectTransition) {
+        html += `<g data-diagram-from="${esc(a.id)}" data-diagram-to="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(title)}" style="cursor:pointer"><title>${esc(title)}</title><path d="${d}" fill="none" stroke="transparent" stroke-width="16" pointer-events="stroke"/>`;
+      }
+      html+=`<path d="${d}" fill="none" stroke="#8ba0ac" stroke-width="1.6" marker-end="url(#${id}-arrow)"><title>${esc(title)}</title></path>`;
+      if(!dense)html+=`<text x="${lx}" y="${ly}" text-anchor="middle" fill="${MUTED}" font-size="10" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(finite(value)?valueLabel(value):interactive?'—':shortened(expr,15))}</text>`;
+      if (options.onSelectTransition) html += '</g>';
     });
-    nodes.forEach((s,i)=>{html+=`<g><rect x="${s.x-69}" y="${s.y-29}" width="138" height="58" rx="${s.death?5:25}" fill="${s.death?'#edf1f3':'#eef8fa'}" stroke="${s.death?'#718392':COLORS[i%COLORS.length]}" stroke-width="2"/><title>${esc(s.name)}${s.death?' (absorbing death state)':''}</title>`+text(s.x,s.y-2,shortened(s.name,22),'text-anchor="middle" font-weight="600"')+text(s.x,s.y+16,s.death?'Absorbing death':'State '+s.id,'text-anchor="middle" font-size="10" fill="'+MUTED+'"')+'</g>';});
+    nodes.forEach((s,i)=>{
+      const action = options.onSelectState
+        ? ` data-diagram-state="${esc(s.id)}" tabindex="0" role="button" aria-label="Edit ${esc(s.name)}" style="cursor:pointer"` : '';
+      html+=`<g${action}><rect x="${s.x-69}" y="${s.y-29}" width="138" height="58" rx="${s.death?5:25}" fill="${s.death?'#edf1f3':'#eef8fa'}" stroke="${s.death?'#718392':COLORS[i%COLORS.length]}" stroke-width="2"/><title>${esc(s.name)}${s.death?' (absorbing death state)':''}</title>`;
+      html+=text(s.x,interactive&&!s.death?s.y+4:s.y-2,shortened(s.name,22),'text-anchor="middle" font-weight="600"');
+      if(!interactive || s.death)html+=text(s.x,s.y+16,s.death?'Absorbing death':'State '+s.id,'text-anchor="middle" font-size="10" fill="'+MUTED+'"');
+      html+='</g>';
+    });
+    if (interactive) {
+      const caption = timeDependent ? '<p class="chart-note">Probabilities shown for the first cycle.</p>' : '';
+      return `<div class="diagram-scroll simple-markov-diagram"><div style="max-width:${width}px">${html}</svg></div></div>${caption}`;
+    }
     html+='</svg>';return `<div class="chart-toolbar"><span>State transition diagram</span><button type="button" data-download-svg="${id}">SVG ↓</button></div><div class="diagram-scroll" style="overflow:auto"><div style="width:${width}px;min-width:${width}px">${html}</div></div><p class="chart-note">First-cycle probabilities are shown where available. Time-dependent expressions may change later. ${dense?'Edge labels are hidden for clarity; inspect the transition matrix for values.':''}</p>`;
   }
   function treeSymbol(type,cx,cy) {
@@ -777,11 +815,26 @@
   }
   function renderDiagram(project,strategy,container,options={}) {
     if(!container)return;if(!strategy){container.innerHTML='<p>Select a strategy.</p>';return;}
-    container.innerHTML=project.type==='markov'?markovDiagram(project,strategy):treeDiagram(project,strategy,options.selectedNodeId);
+    container.innerHTML=project.type==='markov'?markovDiagram(project,strategy,options):treeDiagram(project,strategy,options.selectedNodeId);
     if(options.onSelectNode)container.querySelectorAll('[data-node-id]').forEach(node=>{
       node.addEventListener('click',()=>options.onSelectNode(node.dataset.nodeId));
       node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();options.onSelectNode(node.dataset.nodeId);}});
     });
+    if (options.onSelectState || options.onSelectTransition) {
+      const diagram = container.querySelector('svg');
+      const select = event => {
+        const item = event.target.closest('[data-diagram-state],[data-diagram-from]');
+        if (!item) return;
+        if (event.type === 'keydown') {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+        }
+        if (item.hasAttribute('data-diagram-state')) options.onSelectState(item.dataset.diagramState);
+        else options.onSelectTransition(item.dataset.diagramFrom,item.dataset.diagramTo);
+      };
+      diagram?.addEventListener('click',select);
+      diagram?.addEventListener('keydown',select);
+    }
     connectDownloads(container);
   }
   global.ModelCharts={renderResults,renderSensitivity,renderDiagram,renderModelDiagram,hasPatientCounts,tableRows,escape:esc};

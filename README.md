@@ -8,15 +8,15 @@ ModelLab is a free, offline teaching tool created by Anderson E. Stanciole. Stud
 
 | Model | First steps |
 | --- | --- |
-| **Decision tree** | Choose a strategy under **Build model → Branches**. Select a node in the outline. Add an outcome at this level or split an endpoint into a later event or decision. |
-| **Markov model** | Set the starting population and cycle duration. Enter each strategy's transition probabilities. Follow one state to read its possible destinations and run the model for the full cohort. |
-| **Decision tree + Markov** | Build the event pathway. Select the branch that leads to a cohort, edit its Markov process, and check the number of patients reaching it. |
+| **Decision tree** | Select an event in the diagram. Edit its branches and their probabilities in the table below. Enter costs and health outcomes for endpoints. |
+| **Markov model** | Select a strategy. Enter each state's starting share, cost per cycle and utility in the state table. Edit the transition probabilities below it. |
+| **Decision tree + Markov** | Select the cohort on the relevant branch. Its state and transition tables appear on the same page as the tree. |
 
-**Compare two strategies** starts a cohort comparison with shared time settings and separate treatment matrices. **Save model JSON** keeps an editable copy. Open it later with **Open model**.
+Open **Results** to compare strategies. **Save model JSON** keeps an editable copy that you can reopen with **Open model**. For named parameters and formulas, open the full editor from model settings.
 
 [Download the worked decision tree (JSON)](https://github.com/aes118/health-economics-modellab/raw/refs/heads/main/examples/symptom_follow_up_tree.json) and choose **Open model** to explore the two symptom follow-up pathways.
 
-The [student guide](ModelLab_Student_Guide_v0_9.md) includes a nested decision tree with hand-calculated pathway costs, a branch-to-cohort check and a worked 68-week treatment comparison. A [printable PDF](ModelLab_Student_Guide_v0_9.pdf) and [quickstart](ModelLab_Quickstart.txt) are available.
+The [version 0.9 student guide](ModelLab_Student_Guide_v0_9.md) includes worked examples from the earlier interface, with a nested decision tree with hand-calculated pathway costs, a branch-to-cohort check and a worked 68-week treatment comparison. A [printable PDF](ModelLab_Student_Guide_v0_9.pdf) and [quickstart](ModelLab_Quickstart.txt) are available.
 
 ### For instructors
 

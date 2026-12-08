@@ -468,6 +468,316 @@ select[data-scope="node"][data-field="type"] option[value="markov"]{color:var(--
 @media (max-width:840px) { .pw-columns { grid-template-columns:minmax(0,1fr); } .pw-outline-scroll { max-height:24rem; } }
 @media (max-width:470px) { .pw-card,.pw-strategies { padding:.7rem; } .pw-node { gap:.13rem .3rem; } .pw-outline ul { margin-left:.45rem; padding-left:.58rem; } .pw-outline ul>li::before,.pw-outline ul>li::after { left:-.5rem; } .pw-outline ul>li::after { width:.5rem; } }
 
+/* Default model workspace. Keep the visible path and the selected inputs together. */
+.simple-workspace,
+.simple-markov,
+.simple-tree {
+  min-width: 0;
+}
+
+.simple-workspace {
+  width: min(100%, 82rem);
+  margin-inline: auto;
+}
+
+.simple-workspace :is(h2, h3, h4) {
+  line-height: 1.3;
+}
+
+.simple-workspace :is(button, summary, input, select):focus-visible {
+  outline: 3px solid var(--teal-dark);
+  outline-offset: 2px;
+}
+
+.simple-tree-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .8rem;
+}
+
+#simple-markov > .simple-markov {
+  padding: clamp(.8rem, 2vw, 1.3rem);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.simple-tree .pw-card,
+.simple-tree .pw-strategies {
+  border-color: var(--line);
+  border-radius: var(--radius);
+}
+
+.simple-tree .pw-outline-scroll {
+  max-height: clamp(13rem, 32vh, 23rem);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.simple-tree .pw-node {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.simple-tree .pw-node[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--teal);
+}
+
+.simple-strategies,
+.simple-actions,
+.simple-strategy-actions,
+.simple-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem .65rem;
+  align-items: center;
+}
+
+.simple-strategies,
+.simple-section-head {
+  margin-bottom: .65rem;
+}
+
+.simple-section-head {
+  justify-content: space-between;
+}
+
+.simple-section-head > :is(h2, h3, h4) {
+  margin: 0;
+}
+
+.simple-strategies :is(button, select),
+.simple-strategy-actions :is(input, select),
+.simple-title {
+  max-width: 100%;
+}
+
+.simple-actions,
+.simple-strategy-actions {
+  margin-block: .65rem;
+}
+
+.simple-title {
+  width: min(100%, 27rem);
+  margin: 0 0 .85rem;
+}
+
+.simple-tree .simple-selected {
+  background: #eff7f8;
+}
+
+.simple-tree [data-pw-total] {
+  font-variant-numeric: tabular-nums;
+}
+
+.simple-tree [data-pw-remainder] {
+  display: inline-block;
+  padding: .3rem .45rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.simple-actions details {
+  margin: 0;
+}
+
+.simple-inputs,
+.simple-settings,
+.simple-markov {
+  min-width: 0;
+}
+
+.simple-workspace details > summary {
+  cursor: pointer;
+  color: var(--teal-dark);
+  font-weight: 650;
+}
+
+.simple-settings {
+  margin-block: 1rem;
+}
+
+.simple-settings[open] > summary {
+  margin-bottom: .8rem;
+}
+
+.simple-markov-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .6rem 1rem;
+  margin: .8rem 0 1rem;
+}
+
+.simple-markov-settings input,
+.simple-markov-settings select {
+  width: 100%;
+}
+
+.simple-table-wrap {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 2px;
+  margin: 0 -2px .85rem;
+}
+
+.simple-table-wrap > table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: .9rem;
+  color: var(--ink);
+}
+
+.simple-table-wrap :is(td, th) {
+  padding: .35rem .55rem;
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.simple-table-wrap thead th {
+  background: #f2f6f8;
+  padding-block: .55rem;
+  color: #365361;
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.simple-table-wrap tbody th {
+  font-weight: 600;
+}
+
+.simple-table-wrap tbody tr:hover {
+  background: #f8fbfc;
+}
+
+.simple-table-wrap input {
+  width: 100%;
+  min-width: 5.5rem;
+  min-height: 36px;
+  padding: .35rem .5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.simple-table-wrap input[type="checkbox"] {
+  width: 1.1rem;
+  min-width: 0;
+  min-height: 1.1rem;
+}
+
+.simple-table-wrap input[aria-invalid="true"],
+.simple-markov-settings input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.simple-table-wrap input:disabled,
+.simple-table-wrap input[readonly],
+.simple-remainder {
+  color: #475d68;
+  background: #eff4f5;
+}
+
+.simple-prob-total[data-valid="false"] {
+  color: #913b31;
+  font-weight: 650;
+}
+
+.simple-prob-total,
+.simple-remainder {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-sm-feedback]:not(:empty) {
+  color: #8c382e;
+  margin: .4rem 0;
+  font-size: .87rem;
+}
+
+@media (max-width: 640px) {
+  .simple-table-wrap :is(td, th) {
+    padding-inline: .35rem;
+  }
+
+  .simple-table-wrap th:first-child {
+    overflow-wrap: anywhere;
+  }
+
+  .simple-tree .pw-outline-scroll {
+    max-height: 15rem;
+  }
+
+  .simple-markov-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .simple-strategy-actions {
+    gap: .35rem;
+  }
+}
+
+.simple-markov-diagram {
+  min-height: 0;
+  max-height: none;
+  border-color: var(--line);
+  background: white;
+  margin-block: .65rem 1rem;
+}
+
+.simple-markov-diagram > div {
+  width: min(100%, 34rem);
+  min-width: 27rem;
+  margin-inline: auto;
+}
+
+.simple-markov-diagram [data-diagram-state] text:first-of-type {
+  font-size: 15px;
+}
+
+.simple-markov-diagram [data-diagram-from] text {
+  font-size: 13px;
+}
+
+.simple-markov-diagram :is([data-diagram-state], [data-diagram-from]):focus-visible {
+  outline: 3px solid var(--teal-dark);
+  outline-offset: 3px;
+}
+
+/* On wide screens the diagram and editable numbers remain in view together. */
+@media (min-width: 75rem) {
+  .simple-markov {
+    display: grid;
+    grid-template-columns: minmax(20rem, 4fr) minmax(0, 6fr);
+    column-gap: 1.25rem;
+    align-items: start;
+  }
+
+  .simple-markov > * {
+    grid-column: 2;
+  }
+
+  .simple-markov > [data-sm-diagram] {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    min-width: 0;
+  }
+
+  .simple-markov > [data-sm-diagram] .simple-markov-diagram {
+    margin-top: 0;
+  }
+
+  .simple-markov-diagram > div {
+    min-width: 0;
+  }
+
+  .simple-markov > .simple-section-head:has(+ .simple-markov-settings),
+  .simple-markov > .simple-markov-settings,
+  .simple-markov > [data-sm-feedback] {
+    grid-column: 1 / -1;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -1663,8 +1973,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     for(let v=start;v<=hi+step*1e-8&&values.length<20;v+=step)values.push(Math.abs(v)<step*1e-8?0:v);
     return values.length?values:[lo,hi];
   }
-  function svgStart(id,title,width,height,description='') {
-    return `<svg id="${esc(id)}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="${esc(id)}-title ${esc(id)}-desc" style="display:block;width:100%;height:auto;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#fff"><title id="${esc(id)}-title">${esc(title)}</title><desc id="${esc(id)}-desc">${esc(description||title)}</desc><rect x="0" y="0" width="${width}" height="${height}" fill="#fff"/>`;
+  function svgStart(id,title,width,height,description='',role='img') {
+    return `<svg id="${esc(id)}" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="${role}" aria-labelledby="${esc(id)}-title ${esc(id)}-desc" style="display:block;width:100%;height:auto;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#fff"><title id="${esc(id)}-title">${esc(title)}</title><desc id="${esc(id)}-desc">${esc(description||title)}</desc><rect x="0" y="0" width="${width}" height="${height}" fill="#fff"/>`;
   }
   function text(x,y,label,attrs='') { return `<text x="${x}" y="${y}" ${/\bfill=/.test(attrs)?'':`fill="${INK}"`} ${/\bfont-size=/.test(attrs)?'':'font-size="11"'} ${attrs}>${esc(label)}</text>`; }
   function plotFrame(id,title,{xDomain,yDomain,xLabel,yLabel,xFormat=short,yFormat=short,xTicks,description,width=700,height=390,bottom=72}) {
@@ -2154,7 +2464,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     ],{open:true,note:'Differences are strategy minus '+comparator.name+'. Positive incremental NMB favours the strategy. A positive ICER for a less effective, cheaper strategy measures savings per unit of outcome forgone. For dominance or equal outcomes, use the cost and outcome differences.'});
     if(result.frontier?.points?.length)html+=table('Efficient frontier',result.frontier.points,[{key:'name',label:'Strategy'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,4)},{key:'incrementalICER',label:`Sequential ICER (${cur}/${outcomeUnit(project)})`,format:v=>num(v,2)}],{open:results.length>2,note:'Strategies ordered by effectiveness after removing strong and extended dominance. Each sequential ICER compares with the previous strategy on this frontier; it can differ from the comparator-based ICER above.'});
     html+='<div class="chart-grid">'+ceaPlot(project,result)+nmbPlot(project,result)+'</div>';}
-    panels.push({economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html});
+    const economics={economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html};
+    if (options.economicFirst) panels.unshift(economics);
+    else panels.push(economics);
     html='';
     if(detailedViews && project.type==='markov') {
       html+=markovResultsHTML(project,results);
@@ -2276,21 +2588,40 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const label=(s,dy)=>text(x,y+dy,s,'font-weight="600" font-size="11"');
     return second?label(value.slice(0,split),-8)+label(shortened(second,limit),6):label(value,0);
   }
-  function markovDiagram(project,strategy) {
+  function markovDiagram(project,strategy,options={}) {
+    const interactive = !!(options.onSelectState || options.onSelectTransition);
     const states=project.states||[],n=states.length,id='ml-diagram-'+(++serial);if(!n)return '<div class="empty-state">Add states to draw the Markov model.</div>';
     if(n>25)return `<div class="empty-state"><h3>${n} health states</h3><p>The transition matrix gives the clearest view of a model of this size. It contains every state and transition expression; the circular diagram is available for up to 25 states.</p></div>`;
     const radius=n<=4?165:Math.max(190,n*25),width=Math.max(700,radius*2+300),height=Math.max(530,radius*2+240),cx=width/2,cy=height/2;
     const nodes=states.map((s,i)=>({...s,index:i,x:cx+Math.cos(-Math.PI/2+i*2*Math.PI/n)*radius,y:cy+Math.sin(-Math.PI/2+i*2*Math.PI/n)*radius}));
     const env=diagramEnvironment(project),edges=[];
+    let timeDependent=false;
     nodes.forEach(from=>{
-      const row=strategy.transitions?.[from.id]||{},values={};let sum=0,auto=[];
-      nodes.forEach(to=>{const expr=row[to.id]??(from.id===to.id?'auto':'0');if(String(expr).trim().toLowerCase()==='auto'){auto.push(to.id);return;}const v=evaluate(expr,env);values[to.id]=v;if(finite(v))sum+=v;});
-      if(auto.length===1)values[auto[0]]=1-sum;
-      nodes.forEach(to=>{const v=values[to.id],expr=row[to.id]??(from.id===to.id?'auto':'0');if(finite(v)&&Math.abs(v)<1e-12)return;edges.push({from,to,value:v,expr});});
+      const row=strategy.transitions?.[from.id]||{},values=Object.create(null),auto=[];
+      let sum=0;
+      const expression = to => row[to.id] ?? (from.id===to.id?'auto':'0');
+      nodes.forEach(to=>{
+        const expr=String(expression(to)).trim();
+        if(expr.toLowerCase()==='auto'){auto.push(to.id);return;}
+        if(/\b(?:cycle|t)\b/.test(expr))timeDependent=true;
+        const v=interactive && expr==='' ? null : evaluate(expr,env);
+        values[to.id]=v;
+        if(finite(v))sum+=v;
+      });
+      if(auto.length===1 && Object.values(values).every(finite))values[auto[0]]=1-sum;
+      nodes.forEach(to=>{
+        const value=values[to.id];
+        if(finite(value) ? Math.abs(value)<1e-12 : interactive)return;
+        edges.push({from,to,value,expr:expression(to)});
+      });
     });
     const edgeSet=new Set(edges.map(e=>e.from.id+'\u0000'+e.to.id)),dense=edges.length>n*3.5||n>10;
     const boundary=(ux,uy,pad=0)=>Math.min(Math.abs(ux)>1e-9?69/Math.abs(ux):Infinity,Math.abs(uy)>1e-9?29/Math.abs(uy):Infinity)+pad;
-    let html=svgStart(id,'Markov states and transitions',width,height,'First-cycle transition diagram. The transition matrix is the complete editable specification.');
+    const valueLabel = v => interactive ? num(100 * v, 4) + '%' : num(v, 3);
+    const description = interactive
+      ? 'First-cycle transition probabilities. Select a state or arrow to edit its table entry below.'
+      : 'First-cycle transition diagram. The transition matrix is the complete editable specification.';
+    let html=svgStart(id,'Markov states and transitions',width,height,description,interactive ? 'group' : 'img');
     html+=`<defs><marker id="${id}-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8ba0ac"/></marker></defs>`;
     edges.forEach(({from:a,to:b,value,expr})=>{
       let d,lx,ly;
@@ -2302,10 +2633,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const t=.37+((a.index*7+b.index*3)%5)*.05,q=1-t;
         d=`M${startX},${startY} Q${mx},${my} ${endX},${endY}`;lx=q*q*startX+2*q*t*mx+t*t*endX;ly=q*q*startY+2*q*t*my+t*t*endY-5;
       }
-      html+=`<path d="${d}" fill="none" stroke="#8ba0ac" stroke-width="1.6" marker-end="url(#${id}-arrow)"><title>${esc(a.name)} to ${esc(b.name)}: ${esc(expr)}${finite(value)?' = '+esc(num(value,4)):''}</title></path>`;
-      if(!dense)html+=`<text x="${lx}" y="${ly}" text-anchor="middle" fill="${MUTED}" font-size="10" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(finite(value)?num(value,3):shortened(expr,15))}</text>`;
+      const title = a.name + ' to ' + b.name + ': ' +
+        (interactive ? (finite(value) ? valueLabel(value) : 'Value unavailable') : (expr + (finite(value) ? ' = ' + num(value,4) : '')));
+      if (options.onSelectTransition) {
+        html += `<g data-diagram-from="${esc(a.id)}" data-diagram-to="${esc(b.id)}" tabindex="0" role="button" aria-label="${esc(title)}" style="cursor:pointer"><title>${esc(title)}</title><path d="${d}" fill="none" stroke="transparent" stroke-width="16" pointer-events="stroke"/>`;
+      }
+      html+=`<path d="${d}" fill="none" stroke="#8ba0ac" stroke-width="1.6" marker-end="url(#${id}-arrow)"><title>${esc(title)}</title></path>`;
+      if(!dense)html+=`<text x="${lx}" y="${ly}" text-anchor="middle" fill="${MUTED}" font-size="10" stroke="#fff" stroke-width="4" paint-order="stroke">${esc(finite(value)?valueLabel(value):interactive?'—':shortened(expr,15))}</text>`;
+      if (options.onSelectTransition) html += '</g>';
     });
-    nodes.forEach((s,i)=>{html+=`<g><rect x="${s.x-69}" y="${s.y-29}" width="138" height="58" rx="${s.death?5:25}" fill="${s.death?'#edf1f3':'#eef8fa'}" stroke="${s.death?'#718392':COLORS[i%COLORS.length]}" stroke-width="2"/><title>${esc(s.name)}${s.death?' (absorbing death state)':''}</title>`+text(s.x,s.y-2,shortened(s.name,22),'text-anchor="middle" font-weight="600"')+text(s.x,s.y+16,s.death?'Absorbing death':'State '+s.id,'text-anchor="middle" font-size="10" fill="'+MUTED+'"')+'</g>';});
+    nodes.forEach((s,i)=>{
+      const action = options.onSelectState
+        ? ` data-diagram-state="${esc(s.id)}" tabindex="0" role="button" aria-label="Edit ${esc(s.name)}" style="cursor:pointer"` : '';
+      html+=`<g${action}><rect x="${s.x-69}" y="${s.y-29}" width="138" height="58" rx="${s.death?5:25}" fill="${s.death?'#edf1f3':'#eef8fa'}" stroke="${s.death?'#718392':COLORS[i%COLORS.length]}" stroke-width="2"/><title>${esc(s.name)}${s.death?' (absorbing death state)':''}</title>`;
+      html+=text(s.x,interactive&&!s.death?s.y+4:s.y-2,shortened(s.name,22),'text-anchor="middle" font-weight="600"');
+      if(!interactive || s.death)html+=text(s.x,s.y+16,s.death?'Absorbing death':'State '+s.id,'text-anchor="middle" font-size="10" fill="'+MUTED+'"');
+      html+='</g>';
+    });
+    if (interactive) {
+      const caption = timeDependent ? '<p class="chart-note">Probabilities shown for the first cycle.</p>' : '';
+      return `<div class="diagram-scroll simple-markov-diagram"><div style="max-width:${width}px">${html}</svg></div></div>${caption}`;
+    }
     html+='</svg>';return `<div class="chart-toolbar"><span>State transition diagram</span><button type="button" data-download-svg="${id}">SVG ↓</button></div><div class="diagram-scroll" style="overflow:auto"><div style="width:${width}px;min-width:${width}px">${html}</div></div><p class="chart-note">First-cycle probabilities are shown where available. Time-dependent expressions may change later. ${dense?'Edge labels are hidden for clarity; inspect the transition matrix for values.':''}</p>`;
   }
   function treeSymbol(type,cx,cy) {
@@ -2401,11 +2749,26 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function renderDiagram(project,strategy,container,options={}) {
     if(!container)return;if(!strategy){container.innerHTML='<p>Select a strategy.</p>';return;}
-    container.innerHTML=project.type==='markov'?markovDiagram(project,strategy):treeDiagram(project,strategy,options.selectedNodeId);
+    container.innerHTML=project.type==='markov'?markovDiagram(project,strategy,options):treeDiagram(project,strategy,options.selectedNodeId);
     if(options.onSelectNode)container.querySelectorAll('[data-node-id]').forEach(node=>{
       node.addEventListener('click',()=>options.onSelectNode(node.dataset.nodeId));
       node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();options.onSelectNode(node.dataset.nodeId);}});
     });
+    if (options.onSelectState || options.onSelectTransition) {
+      const diagram = container.querySelector('svg');
+      const select = event => {
+        const item = event.target.closest('[data-diagram-state],[data-diagram-from]');
+        if (!item) return;
+        if (event.type === 'keydown') {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+        }
+        if (item.hasAttribute('data-diagram-state')) options.onSelectState(item.dataset.diagramState);
+        else options.onSelectTransition(item.dataset.diagramFrom,item.dataset.diagramTo);
+      };
+      diagram?.addEventListener('click',select);
+      diagram?.addEventListener('keydown',select);
+    }
     connectDownloads(container);
   }
   global.ModelCharts={renderResults,renderSensitivity,renderDiagram,renderModelDiagram,hasPatientCounts,tableRows,escape:esc};
@@ -3305,12 +3668,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 (function (global) {
   'use strict';
   global.ModelLabLegal = Object.freeze({
-  "version": "0.9",
+  "version": "0.10",
   "creator": "Anderson E. Stanciole",
   "year": 2026,
   "appName": "Health Economics ModelLab",
-  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.9) [Computer software].",
-  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.9), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
+  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.10) [Computer software].",
+  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.10), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
   "purpose": "Developed by Anderson E. Stanciole for academic teaching and student projects in health economics. Students and other users are encouraged to continue using, adapting and sharing ModelLab beyond the course.",
   "permissions": "You may use, modify and share the tool for academic, research, professional and commercial purposes under the licences below. Its educational purpose does not limit these permissions.",
   "disclaimer": [
@@ -4161,6 +4524,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
   function mount(host, project, options = {}) {
     if (!host || project?.type !== 'tree' || !project.strategies?.length) return null;
+    const simple = options.simple === true;
     let current = project;
     let strategyId = project.strategies.find(s => s.id === options.strategyId)?.id || project.strategies[0].id;
     let nodeId = options.nodeId;
@@ -4235,19 +4599,37 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       let chanceTag = '';
       if (parent?.type === 'chance') {
         const p = incoming?.values.get(node.id);
-        const short = p === undefined ? 'p = '+(node.prob || '…') : 'p = '+Number(p.toPrecision(6));
+        const short = simple ? global.SimpleTree.percent(p) :
+          p === undefined ? 'p = '+(node.prob || '…') : 'p = '+Number(p.toPrecision(6));
         chanceTag = '<span class="pw-prob">'+escape(short)+'</span>';
       }
       return '<li><div class="pw-node-line">'+toggle+'<button type="button" class="pw-node" data-pw-node="'+escape(node.id)+'" aria-pressed="'+selectedHere+'">'+
-        symbol(node.type)+'<span class="pw-node-name">'+escape(node.name)+'</span><span class="pw-kind">'+escape(labels[node.type])+'</span>'+
-        chanceTag+'</button></div>'+(items?'<ul>'+items+'</ul>':'')+'</li>';
+        symbol(node.type)+'<span class="pw-node-name">'+escape(displayName(node))+'</span>'+
+        (simple && displayName(node)===labels[node.type] ? '' : '<span class="pw-kind">'+escape(labels[node.type])+'</span>')+chanceTag+'</button></div>'+(items?'<ul>'+items+'</ul>':'')+'</li>';
+    }
+    function displayName(node) {
+      if (simple && node.type === 'markov' && /^(Comparator|Intervention) · Markov process$/i.test(node.name || '')) return 'Markov cohort';
+      return node.name;
     }
     function outlineHTML() {
+      if (simple) {
+        const arms=current.strategies.map(s=>{
+          const active=s.id===strategyId;
+          const pick='<button type="button" class="pw-tab" aria-pressed="'+active+'" data-pw-strategy="'+
+            escape(s.id)+'">'+escape(s.name)+'</button>';
+          return '<li><div class="pw-node-line">'+pick+'</div>'+(active?'<ul>'+branchRow(s.tree,null,null)+'</ul>':'')+'</li>';
+        });
+        return '<div class="simple-section-head"><h3>Pathway diagram</h3>'+button('add-strategy','Add strategy')+
+          '</div><div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Decision tree"><li>'+
+          '<div class="pw-node-line">'+symbol('decision')+'<strong>'+escape(current.decisionLabel || 'Choose strategy')+
+          '</strong></div><ul>'+arms.join('')+'</ul></li></ul></div>'+strategyControls();
+      }
       return '<h3>Branch outline</h3><p class="pw-note">Select a node to edit it. The lines connect each event or decision to its branches.</p>'+
         '<div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Branches for '+escape(strategy().name)+'">'+
         branchRow(strategy().tree,null,null)+'</ul></div>';
     }
     function strategyControls() {
+      if (simple) return global.SimpleTree.strategyControls(current,strategy());
       return '<div class="pw-strategies"><h2>Strategies</h2><div class="pw-tabs" aria-label="Select a strategy">'+
         current.strategies.map(s=>'<button type="button" class="pw-tab" aria-pressed="'+(s.id===strategyId)+'" data-pw-strategy="'+escape(s.id)+'">'+escape(s.name)+'</button>').join('')+
         button('add-strategy','Add strategy','quiet')+'</div><details data-pw-details="strategy"><summary>Strategy settings</summary><div class="pw-fields">'+
@@ -4269,6 +4651,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     function detailHTML() {
       const rec=selected(), n=rec.node, parent=rec.parent;
+      if (simple) {
+        const path=[];
+        for (let part=rec; part; part=part.parent && outline.get(part.parent.id)) path.unshift(displayName(part.node));
+        return global.SimpleTree.selectedInputs({project:current,node:n,parent,path:[strategy().name,...path],
+          status:probabilities(n.type==='chance' || n.type==='decision' ? n : parent),hybrid:hybrid(),symbol});
+      }
       const leaf=n.type==='terminal', markov=n.type==='markov';
       const unit=global.ModelEngine?.outcomeLabel(current)||'Outcome', currency=current.settings.currency;
       const path='<div class="pw-path"><span>Selected path</span><div data-pw-path>'+ancestry().map(escape).join(' <b aria-hidden="true">›</b> ')+'</div></div>';
@@ -4294,6 +4682,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
          button('add-sibling',parent.type==='decision'?'Add another option here':'Add another branch here')+
          ((parent.children||[]).length>1?button('delete-branch','Remove this branch','quiet'):'')+'</details>':'');
     }
+    function mountCohort() {
+      const container=host.querySelector('[data-pw-cohort]');
+      if (!simple || !container || selected()?.node.type!=='markov') return;
+      options.mountCohort?.(container,current,{strategyId,nodeId,onChange(next) {
+        if (!container.isConnected) return false;
+        // The surrounding tree fields may have changed since the cohort was mounted.
+        const updatedNode=nodes(next.strategies.find(s=>s.id===strategyId)?.tree).get(nodeId)?.node;
+        if (!updatedNode?.markovModel) return false;
+        const merged=clone(current), owner=merged.strategies.find(s=>s.id===strategyId);
+        nodes(owner.tree).get(nodeId).node.markovModel=updatedNode.markovModel;
+        return apply(merged,strategyId,nodeId,false);
+      }});
+    }
     function indexRows() {
       treeButtons=new Map(Array.from(host.querySelectorAll('[data-pw-node]'),el=>[el.dataset.pwNode,el]));
     }
@@ -4304,11 +4705,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     function render() {
       reindex();
       const opened = new Set(Array.from(host.querySelectorAll('details[open][data-pw-details]'), el=>el.dataset.pwDetails));
-      host.innerHTML='<section data-pathways class="pw-editor">'+strategyControls()+
-        '<div class="pw-columns"><section class="pw-card" data-pw-outline>'+outlineHTML()+'</section>'+
-        '<section class="pw-card pw-inspector" data-pw-inspector>'+detailHTML()+'</section></div>'+
+      host.innerHTML='<section data-pathways class="pw-editor'+(simple?' simple-tree':'')+'">'+(simple?'':strategyControls())+
+        '<div class="'+(simple?'simple-tree-content':'pw-columns')+'"><section class="pw-card" data-pw-outline>'+outlineHTML()+'</section>'+
+        '<section class="pw-card pw-inspector'+(simple?' simple-inputs':'')+'" data-pw-inspector>'+detailHTML()+'</section></div>'+
         '<p role="status" aria-live="polite" class="pw-feedback">'+escape(notice)+'</p></section>';
       indexRows();
+      mountCohort();
       host.querySelectorAll('[data-pw-details]').forEach(el=>{if (opened.has(el.dataset.pwDetails)) el.open=true;});
     }
     function choose(sid,nid,focus=false) {
@@ -4325,6 +4727,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         treeButtons.get(previous)?.setAttribute('aria-pressed','false');
         treeButtons.get(nodeId)?.setAttribute('aria-pressed','true');
         host.querySelector('[data-pw-inspector]').innerHTML=detailHTML();
+        mountCohort();
         host.querySelector('.pw-feedback').textContent='';
       }
       if (focus) treeButtons.get(nodeId)?.focus({preventScroll:true});
@@ -4335,17 +4738,36 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       return true;
     }
     function change(input) {
-      const key=input.dataset.pwField, raw=input.value.trim(), owner=input.dataset.pwOwner;
+      const key=input.dataset.pwField, owner=input.dataset.pwOwner;
+      let raw=input.value.trim();
       if (!key || !owner) return;
       const strategyField=key==='strategyName' || key==='initialCost';
       const prop=key==='strategyName'?'name':key;
       const old=strategyField ? strategy() : outline.get(owner)?.node;
-      if (!old || owner!==old.id || String(old[prop]??'')===raw) return;
+      if (!old || owner!==old.id) return;
+      if (simple && prop!=='name') {
+        if (raw===input.dataset.originalDisplay) return;
+        const displayed=input.dataset.originalDisplay;
+        raw=global.SimpleFields.read(input);
+        if (raw===null || (key==='prob' && (Number(raw)<0 || Number(raw)>1))) {
+          input.value=displayed;
+          host.querySelector('.pw-feedback').textContent=key==='prob' ?
+            'Enter a probability between 0% and 100%. The previous value was retained.' :
+            'Enter a number. The previous value was retained.';
+          return;
+        }
+        if (displayed!=='' && Number(input.value)===Number(displayed)) return;
+      }
+      if (String(old[prop]??'')===raw) return;
       if (prop==='name' && !raw) {input.value=old.name;return;}
       const next=clone(current), st=next.strategies.find(s=>s.id===strategyId);
       const item=strategyField ? st : nodes(st.tree).get(owner).node;
       item[prop]=raw;
       if (!apply(next,strategyId,nodeId,false)) {input.value=old[prop];return;}
+      if (simple && prop!=='name') {
+        input.dataset.originalDisplay=input.value;
+        input.removeAttribute('title');
+      }
       // Keep the active inspector controls in place so Tab and following clicks retain their target.
       if (key==='name') {
         const row=treeButtons.get(owner);
@@ -4361,24 +4783,46 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           const values=probabilities(parent).values;
           for (const child of parent.children) {
             const tag=treeButtons.get(child.id)?.querySelector('.pw-prob');
-            if (tag) tag.textContent='p = '+(values.has(child.id)?Number(values.get(child.id).toPrecision(6)):child.prob||'…');
+            if (tag) tag.textContent=simple ? global.SimpleTree.percent(values.get(child.id)) :
+              'p = '+(values.has(child.id)?Number(values.get(child.id).toPrecision(6)):child.prob||'…');
+          }
+          if (simple) for (const out of host.querySelectorAll('[data-pw-remainder]')) {
+            if (parent.children.some(child=>child.id===out.dataset.pwRemainder)) {
+              out.textContent=global.SimpleTree.percent(values.get(out.dataset.pwRemainder));
+            }
           }
         }
       }
       const path=host.querySelector('[data-pw-path]');
-      path.innerHTML=ancestry().map(escape).join(' <b aria-hidden="true">›</b> ');
+      if (!simple) path.innerHTML=ancestry().map(escape).join(' <b aria-hidden="true">›</b> ');
+      else {
+        const names=[];
+        for (let part=selected(); part; part=part.parent && outline.get(part.parent.id)) names.unshift(displayName(part.node));
+        path.textContent=[strategy().name,...names].join(' › ');
+        if (key==='strategyName' && selected().node.type==='markov') {
+          mountCohort();
+        }
+      }
       host.querySelectorAll('[data-pw-strategy]').forEach(el=>{if(el.dataset.pwStrategy===strategyId)el.textContent=strategy().name;});
       const status=host.querySelector('[data-pw-total]');
-      if (status) status.textContent=probabilities(selected().node).message;
+      if (status) {
+        const rec=selected(), group=simple && rec.node.type!=='chance' ? rec.parent : rec.node;
+        const info=probabilities(group);
+        status.textContent=simple ? global.SimpleTree.totalLabel(info,group) : info.message;
+      }
       host.querySelector('.pw-feedback').textContent='';
     }
-    function structural(action) {
+    function structural(action,targetId=nodeId) {
       const next=clone(current), st=next.strategies.find(s=>s.id===strategyId);
-      const rec=nodes(st.tree).get(nodeId), n=rec.node;
+      const rec=nodes(st.tree).get(targetId), n=rec.node;
       let nextNode=n, nextStrategy=st;
       if (action === 'add-strategy') {
         const root=Object.assign(endpoint('First event','1'),{type:'chance',
           children:[endpoint('Outcome 1','0.5'),endpoint('Outcome 2','auto')]});
+        if (simple && hybrid() && current.strategies.every(s=>s.tree.type==='markov') && options.createCohort) {
+          const cohort=options.createCohort();
+          if (cohort) Object.assign(root,{type:'markov',name:'Markov cohort',children:[],markovModel:cohort});
+        }
         nextStrategy={id:id(),name:'Strategy '+(next.strategies.length+1),initialCost:'0',cycleCost:'0',transitions:{},
           transitionCosts:{},stateCosts:{},stateUtilities:{},tree:root};
         next.strategies.push(nextStrategy);nextNode=root;
@@ -4392,6 +4836,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         nextNode=endpoint((parent.type==='chance'?'Outcome ':'Option ')+number,
           parent.type==='chance' && parent.children.length ? '0':'1');
         parent.children.push(nextNode);
+        if (simple) nextNode=parent;
       } else if (action==='delete-branch') {
         if (!rec.parent || rec.parent.children.length<2 || !global.confirm('Remove '+n.name+' and everything after it?')) return;
         nextNode=rec.parent;
@@ -4438,7 +4883,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         choose(strategyId,target.dataset.pwNode||target.dataset.pwJump,true);return;
       }
       if (target.dataset.pwAction==='edit-cohort') {options.onEditCohort?.(strategyId,nodeId);return;}
-      if (target.dataset.pwAction) structural(target.dataset.pwAction);
+      if (target.dataset.pwAction) structural(target.dataset.pwAction,target.dataset.pwTarget || nodeId);
     };
     host.onkeydown=event=>{
       if (event.key==='Enter' && event.target.matches('[data-pw-field]') && !event.isComposing) {
@@ -4455,6 +4900,512 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   global.Pathways={mount};
 })(typeof window==='undefined' ? globalThis : window);
+
+</script>
+<!-- simple-fields.js -->
+<script>
+/* Numeric display and entry in the model's simple editors. */
+(function (global) {
+  'use strict';
+
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch =>
+    ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[ch]);
+  const literal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+  function env(project, cycle = 0, dt = project.settings?.cycleLength || 1) {
+    const values = Object.create(null);
+    for (const p of project.parameters || []) values[p.name] = Number(p.value);
+    return Object.assign(values, {cycle, t:Math.max(0, cycle - 1) * Number(dt), dt:Number(dt)});
+  }
+
+  function input(raw, {label, percent = false, env = {}, attrs = '', scale = 1}) {
+    const factor = percent ? 100 : Number(scale);
+    const source = String(raw ?? '').trim();
+    let display = '', hint = '';
+    if (source) {
+      try {
+        const value = global.ModelEngine.evaluateExpression(source, env) * factor;
+        if (Number.isFinite(value)) display = String(Number(value.toPrecision(14)));
+      } catch (_) { /* An unfinished input still needs an editable field. */ }
+      if (!literal.test(source)) hint = 'Saved expression: ' + source + '. Editing this field replaces that expression here.';
+    }
+    return '<input type="text" inputmode="decimal" autocomplete="off" aria-label="'+esc(label)+
+      '" data-scale="'+esc(factor)+'" data-original-display="'+esc(display)+'" value="'+esc(display)+'" '+
+      (hint?'title="'+esc(hint)+'" ':'')+attrs+'>';
+  }
+
+  function read(el) {
+    const value = el.value.trim();
+    if (!literal.test(value)) return null;
+    const number = Number(value) / Number(el.dataset.scale || 1);
+    return Number.isFinite(number) ? String(Number(number.toPrecision(15))) : null;
+  }
+
+  global.SimpleFields = {esc, env, input, read};
+})(typeof window === 'undefined' ? globalThis : window);
+
+</script>
+<!-- simple-markov.js -->
+<script>
+/* Inline state rewards and transition probabilities for the selected Markov cohort. */
+(function (global) {
+  'use strict';
+
+  const own = (object, key) => Object.prototype.hasOwnProperty.call(object || {}, key);
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const decimal = value => Number(value.toPrecision(12)).toString();
+  const isAuto = value => String(value).trim().toLowerCase() === 'auto';
+
+  function resolve(project, strategyId, nodeId) {
+    const outer = project.strategies.find(strategy => strategy.id === strategyId) || project.strategies[0];
+    if (project.type === 'markov') return {model:project, arm:outer};
+    const nodes = [outer?.tree];
+    while (nodes.length) {
+      const node = nodes.pop();
+      if (node?.id === nodeId && node.type === 'markov') {
+        return {model:node.markovModel, arm:node.markovModel?.strategies?.[0], node};
+      }
+      if (node?.children) nodes.push(...node.children);
+    }
+    return {};
+  }
+
+  function rowInfo(states, arm, from, env) {
+    const row = arm.transitions?.[from.id] || {};
+    const raw = states.map(to => own(row,to.id) ? row[to.id] : from.id === to.id ? 'auto' : '0');
+    const remainder = raw.findIndex(isAuto);
+    const explicit = states.filter(to => own(row,to.id));
+    let error = !from.death && !explicit.some(to => String(row[to.id] ?? '').trim()) ? 'Enter probabilities' : '';
+    let sum = 0;
+    const values = raw.map((value, index) => {
+      if (index === remainder) return 0;
+      let amount;
+      try {
+        if (value == null || String(value).trim() === '') throw new Error();
+        amount = global.ModelEngine.evaluateExpression(value,env);
+      } catch (_) { error = 'Check inputs'; return NaN; }
+      sum += amount;
+      return amount;
+    });
+    if (remainder >= 0) values[remainder] = 1 - sum;
+    if (!error && values.some(value => value < -1e-8 || value > 1+1e-8)) error = 'Outside 0–100%';
+    if (!error && from.death && values.some((value,i) => Math.abs(value-(states[i].id===from.id?1:0))>1e-8)) error = 'Death must stay absorbing';
+    const total = values.reduce((a,b)=>a+b,0);
+    const valid = !error && Math.abs(total-1) < 1e-8;
+    return {raw,values,remainder,total,valid,error};
+  }
+
+  function mount(host, options) {
+    const {esc,input,env,read} = global.SimpleFields;
+    let project = options.project;
+    const scope = (p=project) => resolve(p,options.strategyId,options.nodeId);
+    if (!scope().arm || !scope().model?.states) {
+      host.textContent = 'This cohort needs health states and a strategy.';
+      return;
+    }
+    const newField = (raw,kind,label,config={}) => {
+      const {state,from,to,scale=1,percent=false,cycle=1} = config;
+      const attrs = 'data-sm-field="'+kind+'"'+
+        (state ? ' data-state="'+esc(state)+'"' : '')+
+        (from ? ' data-from="'+esc(from)+'" data-to="'+esc(to)+'"' : '');
+      const dt = Number(scope().model.settings?.cycleLength ?? 1);
+      return input(raw,{label,percent,env:env(project,cycle,dt),attrs,scale});
+    };
+    const countField = (name,key,raw) =>
+      '<label>'+esc(name)+newField(raw,key,name)+'</label>';
+    const output = (value,attrs) => '<output tabindex="-1" '+attrs+'>'+esc(value)+'</output>';
+    const percentText = n => Number.isFinite(n) ? decimal(n*100)+'%' : '—';
+
+    function stateRow(st,arm,dt,states) {
+      const currency = project.settings?.currency || 'USD';
+      const cost = own(arm.stateCosts,st.id) ? arm.stateCosts[st.id] : st.cost;
+      const utility = own(arm.stateUtilities,st.id) ? arm.stateUtilities[st.id] : st.utility;
+      const attr = 'data-state="'+esc(st.id)+'"';
+      const name = '<input type="text" '+attr+' data-sm-field="name" aria-label="'+esc(st.name+' state name')+'" value="'+esc(st.name)+'">';
+      const initial = newField(st.initial,'initial',st.name+' starting share (%)',{state:st.id,percent:true,cycle:0});
+      const value = (raw,key,caption,scale) => st.death ?
+        output('0',attr+' data-sm-locked="'+key+'" aria-label="'+esc(caption)+'"') :
+        newField(raw,key,caption,{state:st.id,scale});
+      const remove = states.length > 1 ? '<button type="button" class="btn small" data-sm-remove="'+esc(st.id)+'" aria-label="'+esc('Remove '+st.name)+'">Remove</button>' : '';
+      return '<tr '+attr+'><th scope="row">'+name+'</th><td>'+initial+'</td><td>'+
+        value(cost,'cost',st.name+' cost per cycle ('+currency+')',dt)+'</td><td>'+value(utility,'utility',st.name+' utility',1)+
+        '</td><td class="simple-state-actions">'+remove+'</td></tr>';
+    }
+
+    function matrixRow(from,states,arm,environment) {
+      const info = rowInfo(states,arm,from,environment);
+      const cells = states.map((to,i) => {
+        const label = from.name+' to '+to.name+' (%)';
+        const attrs = 'data-from="'+esc(from.id)+'" data-to="'+esc(to.id)+'"';
+        if (i === info.remainder || from.death) {
+          const auto = i === info.remainder && !from.death;
+          return '<td>'+output(percentText(info.values[i]),attrs+' data-sm-remainder class="simple-remainder" aria-label="'+
+            esc(label+(auto?' calculated remainder':''))+'" title="'+(auto?'Remaining probability':'Absorbing state')+'"')+'</td>';
+        }
+        return '<td>'+newField(info.raw[i],'transition',label,{from:from.id,to:to.id,percent:true})+'</td>';
+      });
+      return '<tr><th scope="row" data-sm-caption="'+esc(from.id)+'">'+esc(from.name)+'</th>'+cells.join('')+
+        '<td>'+output(info.error || percentText(info.total),'data-sm-total="'+esc(from.id)+'" class="simple-prob-total" data-valid="'+info.valid+'"')+'</td></tr>';
+    }
+
+    function draw(target=host) {
+      const {model,arm} = scope();
+      const states = model.states, dt = Number(model.settings?.cycleLength ?? 1);
+      const currency = project.settings?.currency || 'USD';
+      const environment = env(project,1,dt);
+      const button = (attr,title) => '<button type="button" class="btn small" '+attr+'>'+title+'</button>';
+      const startTotal = states.reduce((n,st)=>{
+        try {return n+global.ModelEngine.evaluateExpression(st.initial,env(project,0,dt));}
+        catch (_) {return NaN;}
+      },0);
+      target.innerHTML = '<section class="simple-markov" aria-label="Markov cohort inputs">'+
+        '<div data-sm-diagram></div><div class="simple-section-head"><h3>Health states</h3>'+
+        '<div>'+button('data-sm-add','Add state')+(!states.some(st=>st.death)?button('data-sm-add-death','Add death state'):'')+'</div></div>'+
+        (model.strategies.length>1?'<p class="help">State names and starting shares apply to every strategy.</p>':'')+
+        '<div class="simple-table-wrap"><table class="simple-table" data-sm-state-table aria-label="Health states"><thead><tr><th>State</th>'+
+        '<th>Starting share (%)</th><th>Cost per cycle ('+esc(currency)+')</th><th>Utility</th><th><span class="mi-sr-only">Actions</span></th></tr></thead><tbody>'+
+        states.map(st=>stateRow(st,arm,dt,states)).join('')+'</tbody></table></div>'+
+        '<p class="help">Starting shares total '+output(percentText(startTotal),'data-sm-initial-total class="simple-prob-total" data-valid="'+(Math.abs(startTotal-1)<1e-8)+'"')+'</p>'+
+        '<div class="simple-section-head"><h3>Transition probabilities per cycle (%)</h3></div>'+
+        '<div class="simple-table-wrap"><table class="simple-table" data-sm-matrix aria-label="Transition probabilities per cycle"><thead><tr><th>From ↓ / To →</th>'+
+        states.map(st=>'<th scope="col" data-sm-caption="'+esc(st.id)+'">'+esc(st.name)+'</th>').join('')+'<th>Total</th></tr></thead><tbody>'+
+        states.map(st=>matrixRow(st,states,arm,environment)).join('')+'</tbody></table></div>'+
+        '<div class="simple-section-head"><h3>Cohort settings</h3></div><div class="simple-markov-settings">'+
+        countField('Number of cycles','cycles',model.settings?.cycles ?? 20)+countField('Cycle length (years)','cycleLength',dt)+
+        '<label>One-off cohort cost ('+esc(currency)+')'+newField(arm.initialCost ?? 0,'initialCost','One-off cohort cost',{cycle:0})+'</label>'+
+        '<label>Treatment cost per cycle while alive ('+esc(currency)+')'+newField(arm.cycleCost ?? 0,'cycleCost','Treatment cost per cycle while alive',{scale:dt})+
+        '</label></div><p role="status" data-sm-feedback></p></section>';
+      if (target === host) drawDiagram();
+    }
+
+    function drawDiagram() {
+      const target = host.querySelector('[data-sm-diagram]');
+      if (!target || !global.ModelCharts?.renderDiagram) return;
+      const {model,arm} = scope();
+      const view = {...model,parameters:project.parameters,settings:{...model.settings,currency:project.settings?.currency}};
+      const focus = (selector,test) => Array.from(host.querySelectorAll(selector)).find(test)?.focus();
+      global.ModelCharts.renderDiagram(view,arm,target,{
+        onSelectState(id) {
+          const death = model.states.find(st=>st.id===id)?.death;
+          focus(death ? '[data-sm-field="name"]' : '[data-sm-field="cost"]',el=>el.dataset.state===id);
+        },
+        onSelectTransition(from,to) {
+          focus('[data-sm-field="transition"],[data-sm-remainder]',el=>el.dataset.from===from && el.dataset.to===to);
+        }
+      });
+    }
+
+    function refreshRow(fromId) {
+      const {model,arm} = scope();
+      const info = rowInfo(model.states,arm,model.states.find(st=>st.id===fromId),env(project,1,Number(model.settings?.cycleLength ?? 1)));
+      for (const el of host.querySelectorAll('[data-sm-remainder]')) {
+        if (el.dataset.from === fromId) {
+          const i = model.states.findIndex(st=>st.id===el.dataset.to);
+          el.textContent=percentText(info.values[i]);
+        }
+      }
+      const total = Array.from(host.querySelectorAll('[data-sm-total]')).find(el=>el.dataset.smTotal===fromId);
+      total.textContent = info.error || percentText(info.total);
+      total.dataset.valid = String(info.valid);
+    }
+
+    function commit(next) {
+      const accepted = options.onChange?.(next);
+      if (accepted === false) return false;
+      project = accepted && typeof accepted === 'object' && accepted.schemaVersion ? accepted : next;
+      return true;
+    }
+    function feedback(message) {host.querySelector('[data-sm-feedback]').textContent = message;}
+    function setReward(model,arm,st,field,value) {
+      const key = field==='cost'?'stateCosts':'stateUtilities';
+      if (model.strategies.length>1 || own(arm[key],st.id)) {
+        arm[key] ||= {};
+        arm[key][st.id]=value;
+      } else st[field]=value;
+    }
+    function change(e) {
+      const control = e.target.closest('[data-sm-field]');
+      if (!control) return;
+      const {smField:key,state,from,to} = control.dataset;
+      const next = clone(project);
+      const {model,arm} = scope(next);
+      const st = model.states.find(item=>item.id===state);
+      const value = key === 'name' ? control.value.trim() : read(control);
+      const original = control.dataset.originalDisplay;
+      if (key !== 'name' && value !== null && original !== '' && Number(original) === Number(control.value.trim())) return;
+      const number = Number(value);
+      if (value === null || value === '' || key==='cycles' && (!Number.isInteger(number)||number<1||number>2000) ||
+          key==='cycleLength' && number<=0 || ['transition','initial'].includes(key) && (number<0||number>1)) {
+        control.value = key==='name' ? st.name : original ?? '';
+        feedback(key==='name'?'Enter a state name.':key==='cycles'?'Enter a whole number of cycles from 1 to 2,000.':
+          key==='cycleLength'?'Enter a positive cycle length.':['transition','initial'].includes(key)?'Enter a percentage from 0 to 100.':'Enter a number.');
+        return;
+      }
+      control.removeAttribute('aria-invalid');
+      feedback('');
+      if (key==='transition') {
+        arm.transitions ||= {};
+        const row = arm.transitions[from] ||= {};
+        row[to]=value;
+        // A valid fixed numeric row can balance on the diagonal after an off-diagonal edit.
+        // Preserve a user-authored diagonal expression and any explicitly chosen remainder.
+        const previousRow = scope().arm.transitions?.[from] || {};
+        const diagonal = previousRow[from];
+        const previous = rowInfo(model.states,scope().arm,model.states.find(st=>st.id===from),env(project,1,model.settings?.cycleLength??1));
+        if (from!==to && previous.valid && previous.remainder<0 && diagonal!=null && Number.isFinite(Number(diagonal))) {
+          row[from]='auto';
+        }
+      } else if (key==='cost'||key==='utility') setReward(model,arm,st,key,value);
+      else if (key==='initial'||key==='name') st[key]=value;
+      else if (key==='cycles'||key==='cycleLength') {model.settings ||= {}; model.settings[key]=number;}
+      else if (key==='initialCost'||key==='cycleCost') arm[key]=value;
+      else return;
+      if (!commit(next)) {draw();return;}
+      if (key!=='name') {
+        control.dataset.originalDisplay=control.value.trim();
+        control.removeAttribute('title');
+      }
+      if (key==='transition') {
+        // When the diagonal changes from a fixed value to the remainder, replace that cell alone.
+        const row = arm.transitions[from];
+        if (from!==to && isAuto(row[from])) {
+          const diagonal = Array.from(host.querySelectorAll('[data-sm-field="transition"]')).find(el=>el.dataset.from===from&&el.dataset.to===from);
+          if (diagonal) {
+            const stateName = model.states.find(s=>s.id===from).name;
+            diagonal.closest('td').innerHTML = output('', 'data-sm-remainder data-from="'+esc(from)+'" data-to="'+esc(from)+'" class="simple-remainder" aria-label="'+esc(stateName+' remaining (%)')+'" title="Remaining probability"');
+          }
+        }
+        refreshRow(from);
+        drawDiagram();
+      } else if (key==='initial') {
+        const values = model.states.map(s=>{
+          try {return global.ModelEngine.evaluateExpression(s.initial,env(project,0,model.settings?.cycleLength??1));}
+          catch (_) {return NaN;}
+        });
+        const total = values.reduce((a,b)=>a+b,0), out=host.querySelector('[data-sm-initial-total]');
+        out.textContent=percentText(total);out.dataset.valid=String(Math.abs(total-1)<1e-8);
+        drawDiagram();
+      } else if (key==='name' || key==='cycleLength') {
+        // Retain the input elements so committing with Tab or by clicking another cell keeps that destination.
+        refreshControls();
+      }
+    }
+
+    function refreshControls() {
+      const previous = host.firstElementChild;
+      // Stage the new labels and units off-screen so the editable controls keep keyboard focus.
+      const buffer=document.createElement('div');
+      draw(buffer);
+      const current = buffer.firstElementChild;
+      const oldInputs = previous.querySelectorAll('input'), newInputs=current.querySelectorAll('input');
+      if (oldInputs.length !== newInputs.length) return;
+      for (let i=0;i<newInputs.length;i++) {
+        const field=oldInputs[i],fresh=newInputs[i];
+        for (const attr of Array.from(field.attributes)) if(!fresh.hasAttribute(attr.name))field.removeAttribute(attr.name);
+        for (const attr of fresh.attributes) field.setAttribute(attr.name,attr.value);
+        field.value=fresh.value;
+      }
+      for (const selector of ['[data-sm-caption]','[data-sm-total]','[data-sm-remainder]','[data-sm-initial-total]','[data-sm-remove]']) {
+        const oldNodes=previous.querySelectorAll(selector), newNodes=current.querySelectorAll(selector);
+        oldNodes.forEach((item,i)=>{
+          if(!newNodes[i])return;
+          item.textContent=newNodes[i].textContent;
+          for(const attr of newNodes[i].attributes)item.setAttribute(attr.name,attr.value);
+        });
+      }
+      drawDiagram();
+    }
+
+    function addState(death) {
+      const next=clone(project), {model}=scope(next);
+      const states=model.states;
+      if (states.length>=100) {feedback('A cohort can contain up to 100 health states.');return;}
+      const id='state_'+(global.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2));
+      let n=states.filter(st=>!st.death).length+1;
+      while(states.some(st=>st.name==='State '+n))n++;
+      const st={id,name:death?'Death':'State '+n,initial:'0',cost:'0',utility:death?'0':'1',death};
+      const before = states.findIndex(st=>st.death);
+      states.splice(before<0||death?states.length:before,0,st);
+      for(const strategy of model.strategies) {
+        const transitions=strategy.transitions ||= {};
+        transitions[id]={};
+        for(const other of states) {
+          if(other.id===id) {transitions[id][id]=death?'1':'auto';continue;}
+          const row=transitions[other.id] ||= {};
+          row[id]='0';transitions[id][other.id]='0';
+        }
+      }
+      if(commit(next)) {
+        draw();
+        Array.from(host.querySelectorAll('[data-sm-field="name"]')).find(el=>el.dataset.state===id)?.focus();
+      }
+    }
+
+    function removeState(id) {
+      const next=clone(project),{model}=scope(next);
+      const index=model.states.findIndex(st=>st.id===id);
+      if(index<0||model.states.length<=1)return;
+      const count=model.strategies.length;
+      if(!global.confirm('Remove '+model.states[index].name+' and its transitions'+(count>1?' from every strategy':' from this cohort')+'?'))return;
+      model.states.splice(index,1);
+      for(const arm of model.strategies) {
+        for(const key of ['transitions','transitionCosts']) {
+          const matrix=arm[key]||{};
+          delete matrix[id];
+          for(const row of Object.values(matrix))delete row[id];
+        }
+        if(arm.stateCosts)delete arm.stateCosts[id];
+        if(arm.stateUtilities)delete arm.stateUtilities[id];
+      }
+      if(commit(next))draw();
+    }
+    // Replacing an editor mounted on the same host must also replace its handlers.
+    host.onchange = change;
+    host.onclick = event => {
+      const button=event.target.closest('button');
+      if(!button)return;
+      if(button.hasAttribute('data-sm-add'))addState(false);
+      else if(button.hasAttribute('data-sm-add-death'))addState(true);
+      else if(button.hasAttribute('data-sm-remove'))removeState(button.dataset.smRemove);
+    };
+    draw();
+    return {getProject:()=>project};
+  }
+
+  global.ModelSimpleMarkov = {mount};
+})(window);
+
+</script>
+<!-- simple-tree.js -->
+<script>
+/* The single-page tree editor uses Pathways for selection and structural edits. */
+(function (global) {
+  'use strict';
+
+  const escape = value => global.SimpleFields.esc(value);
+  const kind = { chance: 'Chance event', decision: 'Decision', terminal: 'Outcome', markov: 'Markov cohort' };
+  const button = (action, label, id = '') =>
+    '<button type="button" class="btn small" data-pw-action="' + action + '"' +
+    (id ? ' data-pw-target="' + escape(id) + '"' : '') + '>' + escape(label) + '</button>';
+
+  function ownerAttributes(owner, key) {
+    return 'data-pw-owner="' + escape(owner.id) + '" data-pw-field="' + key + '"';
+  }
+
+  function nameField(owner, key, label) {
+    return '<input type="text" autocomplete="off" aria-label="' + escape(label) + '" ' +
+      ownerAttributes(owner, key) + ' value="' + escape(owner.name) + '">';
+  }
+
+  function numberField(owner, key, label, project) {
+    return global.SimpleFields.input(owner[key] ?? '0', {
+      label, percent: key === 'prob', env: global.SimpleFields.env(project),
+      attrs: ownerAttributes(owner, key)
+    });
+  }
+
+  function strategyControls(project, selected) {
+    return '<div class="simple-strategy-actions"><details data-pw-details="strategy"><summary>Strategy settings</summary><div class="pw-fields">' +
+      '<label class="pw-field">Strategy name' + nameField(selected, 'strategyName', 'Strategy name') + '</label>' +
+      '<label class="pw-field">Initial cost (' + escape(project.settings.currency) + ')' +
+      numberField(selected, 'initialCost', 'Initial strategy cost (' + project.settings.currency + ')', project) + '</label></div>' +
+      (project.strategies.length > 1 ? button('delete-strategy', 'Remove strategy') : '') + '</details></div>';
+  }
+
+  const percent = value => Number.isFinite(value) ? Number((value * 100).toPrecision(9)) + '%' : '—';
+
+  function totalLabel(status, parent) {
+    if (!status || !parent.children.length) return 'Add a branch.';
+    if (status.ok) return 'Total 100%';
+    if (/^Branch probabilities total /.test(status.message)) {
+      const sum = Array.from(status.values.values()).reduce((acc, n) => acc + n, 0);
+      return 'Total ' + percent(sum) + ' · Branch probabilities must total 100%.';
+    }
+    return status.message;
+  }
+
+  function probabilityCell(node, status, project) {
+    if (String(node.prob).trim().toLowerCase() === 'auto') {
+      return '<output data-pw-remainder="' + escape(node.id) + '" aria-label="Remaining probability for ' +
+        escape(node.name) + '">' + percent(status?.values.get(node.id)) + '</output> <small>Remainder</small>';
+    }
+    return numberField(node, 'prob', 'Probability (%) for ' + node.name, project);
+  }
+
+  function outcomeCell(node, project, unit) {
+    if (node.payoffMode !== 'utility') return numberField(node, 'effect', unit + ' for ' + node.name, project);
+    const utility = project.settings.outcome === 'lifeYears' ? '' : '<label class="pw-field">Utility' +
+      numberField(node, 'utility', 'Utility for ' + node.name, project) + '</label>';
+    return '<div class="pw-fields">' + utility + '<label class="pw-field">Years' +
+      numberField(node, 'years', 'Years in ' + node.name, project) + '</label></div>';
+  }
+
+  function branchTable(project, rows, parent, status, selectedId, symbol) {
+    const chance = parent?.type === 'chance';
+    const anyOutcome = rows.some(n => n.type === 'terminal');
+    const unit = global.ModelEngine.outcomeLabel(project);
+    const currency = project.settings.currency;
+    return '<div class="simple-table-wrap"><table><thead><tr><th scope="col">Branch</th>' +
+      (chance ? '<th scope="col">Probability (%)</th>' : '') +
+      (anyOutcome ? '<th scope="col">Cost (' + escape(currency) + ')</th><th scope="col">' + escape(unit) + '</th>' : '') +
+      '<th scope="col">Next step</th></tr></thead><tbody>' + rows.map(node => {
+        const terminal = node.type === 'terminal';
+        const next = terminal ? button('split-chance', 'Add chance event', node.id) :
+          '<button type="button" class="pw-link" data-pw-jump="' + escape(node.id) + '">' +
+          symbol(node.type) + escape(kind[node.type]) + '</button>';
+        return '<tr' + (node.id === selectedId ? ' class="simple-selected"' : '') + '><td>' +
+          nameField(node, 'name', 'Branch name for ' + node.name) + '</td>' +
+          (chance ? '<td>' + probabilityCell(node, status, project) + '</td>' : '') +
+          (anyOutcome ? '<td>' + (terminal ? numberField(node, 'cost', 'Cost for ' + node.name, project) : '—') +
+            '</td><td>' + (terminal ? outcomeCell(node, project, unit) : '—') + '</td>' : '') +
+          '<td>' + next + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function selectedInputs(options) {
+    const {project, node, parent, status, hybrid, symbol} = options;
+    const group = node.type === 'chance' || node.type === 'decision';
+    const chance = node.type === 'chance';
+    const heading = group ? '<label class="pw-field simple-title">' + kind[node.type] + ' name' +
+        nameField(node, 'name', kind[node.type] + ' name') + '</label>' :
+      '<h3>' + (node.type === 'markov' ? 'Cohort inputs' : 'Outcome') + '</h3>';
+    const titlePath = '<div class="pw-path" data-pw-path>' + options.path.map(escape).join(' › ') + '</div>';
+    let body = '';
+    if (node.type === 'markov') {
+      body = '<div data-pw-cohort></div>';
+    } else {
+      body = branchTable(project, group ? node.children : [node], group ? node : parent, status, node.id, symbol);
+      if ((group ? node : parent)?.type === 'chance') body += '<p class="pw-status" data-pw-total role="status">' +
+        escape(totalLabel(status, group ? node : parent)) + '</p>';
+    }
+    let actions = '';
+    if (group) actions += button('add-branch', chance ? 'Add branch' : 'Add option');
+    if (node.type === 'terminal' && hybrid) actions += button('attach-cohort', 'Add Markov cohort');
+    if (node.type === 'markov') actions += button('split-chance', 'Add chance event before cohort');
+    if (node.type === 'terminal' || node.type === 'markov') {
+      actions += '<details data-pw-details="more"><summary>More branch actions</summary>' +
+        button('split-decision', node.type === 'markov' ? 'Add decision before cohort' : 'Add decision') +
+        (parent?.children.length > 1 ? button('delete-branch', 'Remove branch') : '') + '</details>';
+    } else if (parent?.children.length > 1) {
+      actions += '<details data-pw-details="more"><summary>More branch actions</summary>' +
+        button('delete-branch', 'Remove branch') + '</details>';
+    }
+    const nonzero = key => node[key] != null && String(node[key]).trim() !== '' && Number(node[key]) !== 0;
+    let rewards = '';
+    if (node.type !== 'terminal' && (nonzero('cost') || nonzero('effect'))) {
+      rewards += '<label class="pw-field">Cost at entry (' + escape(project.settings.currency) + ')' +
+        numberField(node, 'cost', 'Cost at entry', project) + '</label>' +
+        '<label class="pw-field">Outcome at entry (' + escape(global.ModelEngine.outcomeLabel(project)) + ')' +
+        numberField(node, 'effect', 'Outcome at entry', project) + '</label>';
+    }
+    if (nonzero('time')) rewards += '<label class="pw-field">Payoff year' +
+      numberField(node, 'time', 'Payoff year', project) + '</label>';
+    return titlePath + heading + body + (rewards ? '<div class="pw-fields">' + rewards + '</div>' : '') +
+      '<div class="simple-actions">' + actions + '</div>';
+  }
+
+  global.SimpleTree = {strategyControls, selectedInputs, totalLabel, percent};
+})(typeof window === 'undefined' ? globalThis : window);
 
 </script>
 <!-- app.js -->
@@ -4475,58 +5426,52 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   let toastTimer, modalPreviousFocus, inputsController;
   let fullEditor = false;
   let pristineStarter = false;
-  let guidedStep = null;
-  const studentSteps = [
-    ['strategies', 'Strategies'],
-    ['cohort', 'Starting cohort and time'],
-    ['transitions', 'Transition probabilities'],
-    ['evaluation', 'Evaluation settings']
-  ];
+  let settingsOpen = false;
 
-  function studentTreeView() {
-    return !fullEditor && state.project.type === 'tree' && !!window.Pathways;
+  function simpleView() {
+    return !fullEditor && !state.branchContext;
   }
-  function comparisonView() {
-    return !fullEditor && state.project.type === 'markov' && window.StudentEditor?.supports(state.project);
-  }
+
   function editorSwitch() {
     if (state.branchContext) return '';
-    return '<button class="btn small" data-action="switch-editor">' +
-      (fullEditor ? 'Student view' : 'Full editor') + '</button>';
+    return '<button class="btn small" data-action="switch-editor">'+
+      (fullEditor ? 'Simple editor' : 'Full editor')+'</button>';
   }
-  function treeSections() {
-    const cohortInputs = window.StudentEditor?.supports(state.project);
-    return [['tree','Branches'], cohortInputs ? ['cohorts','Cohort inputs'] : ['inputs','Input tables']];
+
+  function simpleSettings() {
+    const p=state.project, settings=p.settings;
+    const outcomes=[['qalys','QALYs'],['lifeYears','Life-years']];
+    if (p.type==='tree' && !isHybrid()) outcomes.push(['custom','Custom outcome']);
+    return '<details class="simple-settings card" id="simple-settings" '+(settingsOpen?'open':'')+'><summary>Model settings</summary>'+
+      '<div class="field-grid">'+
+      field('Currency',settings.currency,'data-scope="settings" data-field="currency" maxlength="12"')+
+      select('Health outcome',settings.outcome,outcomes,'data-scope="settings" data-field="outcome"')+
+      (settings.outcome==='custom' ? field('Outcome label',settings.outcomeLabel,'data-scope="settings" data-field="outcomeLabel"')+
+        field('Outcome unit',settings.outcomeUnit,'data-scope="settings" data-field="outcomeUnit"') : '')+
+      field('Cohort size',settings.cohort,'type="number" step="any" min="1" data-scope="settings" data-field="cohort"')+
+      field('Annual cost discount (%)',Number(settings.discountCost)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountCost"')+
+      field('Annual outcome discount (%)',Number(settings.discountEffect)*100,'type="number" step="any" min="0" data-percent="true" data-scope="settings" data-field="discountEffect"')+
+      field('Willingness to pay per '+outcomeUnit(),settings.wtp,'type="number" step="any" min="0" data-scope="settings" data-field="wtp"')+
+      '</div>'+editorSwitch()+'</details>';
   }
-  function guideControls(steps) {
-    if (guidedStep === null) return '';
-    return '<nav class="student-guide-controls" aria-label="Guided setup">'+
-      '<span aria-live="polite">Step '+(guidedStep+1)+' of '+steps.length+' · '+steps[guidedStep][1]+'</span>'+
-      '<button class="btn small" data-action="previous-student-step" '+(guidedStep===0?'disabled':'')+'>Back</button>'+
-      (guidedStep<steps.length-1?'<button class="btn small primary" data-action="next-student-step">Next</button>':'<button class="btn small primary" data-action="run">Run analysis</button>')+'</nav>';
+
+  function simpleBuild() {
+    const p=state.project;
+    let content='<div id="student-pathways"></div>';
+    if (p.type==='markov') {
+      const arms=p.strategies.map(s=>[s.id,s.name]);
+      content='<section class="simple-strategies card">'+
+        select('Strategy',strategy().id,arms,'id="simple-strategy"')+
+        '<div class="simple-strategy-actions"><button class="btn small" data-action="add-strategy">Add strategy</button>'+
+        '<details><summary>Strategy settings</summary>'+
+        field('Strategy name',strategy().name,'data-scope="strategy" data-field="name"')+
+        (arms.length>1?'<button class="btn small" data-action="delete-strategy">Remove strategy</button>':'')+
+        '</details></div></section><div id="simple-markov"></div>';
+    }
+    return '<div class="simple-workspace"><h2>'+esc(p.type==='markov'?'Markov model':isHybrid()?'Decision tree + Markov':'Decision tree')+
+      '</h2>'+notice()+content+simpleSettings()+'</div>';
   }
-  function studentHeader(title) {
-    return '<div class="content-header"><h2>'+esc(title)+'</h2><div class="content-tools">'+
-      (state.branchContext ? '' : '<button class="btn small" data-action="student-guide">'+(guidedStep===null?'Guided setup':studentTreeView()?'Exit guided setup':'Show all inputs')+'</button>')+
-      editorSwitch()+'</div></div>'+notice();
-  }
-  function studentBuild() {
-    return studentHeader(state.branchContext?'Cohort inputs':'Build model')+guideControls(studentSteps)+'<div id="student-editor"'+
-      (guidedStep===null?'':' data-guide-step="'+studentSteps[guidedStep][0]+'"')+'></div>';
-  }
-  function treeSectionNavigation(sections) {
-    if (guidedStep !== null) return guideControls(sections);
-    return '<nav class="subnav" aria-label="Model builder sections">'+sections.map(([key,label])=>
-      '<button data-build-tab="'+key+'" class="'+(state.buildTab===key?'active':'')+'" aria-current="'+(state.buildTab===key?'page':'false')+'">'+label+'</button>').join('')+'</nav>';
-  }
-  function studentTreeBuild() {
-    const sections=treeSections();
-    if (!sections.some(([key])=>key===state.buildTab)) state.buildTab=state.buildTab==='inputs'?sections[1][0]:'tree';
-    const content=state.buildTab==='tree' ? '<div id="student-pathways"></div>' :
-      state.buildTab==='cohorts' ? '<div id="student-editor"></div>' : inputTablesContent();
-    return studentHeader(isHybrid()?'Decision tree + Markov':'Decision tree')+
-      '<div id="tree-section-navigation">'+treeSectionNavigation(sections)+'</div>'+content;
-  }
+
   function commitStudentProject(next, selection={}) {
     return commit(() => {
       state.project=next;
@@ -4538,48 +5483,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         state.targetId=(next.strategies.find(s=>s.id!==state.comparatorId)||next.strategies[0]).id;
     }, {render:false});
   }
-  function mountPathways() {
-    const host=$('#student-pathways');
+  function mountSimpleEditor() {
+    const host=$('#student-pathways') || $('#simple-markov');
     if (!host) return;
-    window.Pathways.mount(host,state.project,{
-      strategyId:state.strategyId, nodeId:state.nodeId, createCohort:blankBranch,
-      onSelect(strategyId,nodeId) { state.strategyId=strategyId; state.nodeId=nodeId; state.inputStrategyId=null; },
-      onChange(next,selection) {
-        if (!host.isConnected || state.busy || state.ioBusy) return false;
-        const previousInputs=treeSections()[1][0];
-        const saved=commitStudentProject(next,selection);
-        if (saved && previousInputs!==treeSections()[1][0]) {
-          $('#tree-section-navigation').innerHTML=treeSectionNavigation(treeSections());
+    const onChange=(next,selection) => host.isConnected && !state.busy && !state.ioBusy && commitStudentProject(next,selection);
+    if (state.project.type==='tree') {
+      window.Pathways.mount(host,state.project,{
+        simple:true, strategyId:state.strategyId, nodeId:state.nodeId, createCohort:blankBranch,
+        onSelect(strategyId,nodeId) { state.strategyId=strategyId; state.nodeId=nodeId; state.inputStrategyId=null; },
+        onChange,
+        mountCohort(container,project,options) {
+          return window.ModelSimpleMarkov.mount(container,{project,...options});
         }
-        return saved;
-      },
-      onEditCohort(strategyId,nodeId) {
-        state.strategyId=strategyId;
-        state.nodeId=nodeId;
-        openMarkovBranch(nodeId);
-      }
-    });
-  }
-  function mountStudentEditor() {
-    const container = $('#student-editor');
-    if (!container) return;
-    window.StudentEditor.mount(container, state.project, {
-      embedded:!!state.branchContext,
-      selectedStrategyId: state.strategyId,
-      onSelectStrategy(id) { state.strategyId = id; },
-      onChange(nextProject) {
-        if (!container.isConnected || state.busy || state.ioBusy) return false;
-        if (state.branchContext) {
-          for (const key of inheritedSettings) nextProject.settings[key]=state.project.settings[key];
-        }
-        return commitStudentProject(nextProject);
-      },
-      onRun() { return run(true); }
-    });
-    if (guidedStep !== null && !studentTreeView()) {
-      const step = container.querySelector('[data-st-step="'+studentSteps[guidedStep][0]+'"]');
-      if (step?.tagName === 'DETAILS') step.open = true;
+      });
+    } else {
+      window.ModelSimpleMarkov.mount(host,{project:state.project,strategyId:state.strategyId,label:strategy().name,onChange});
     }
+    const settings=$('#simple-settings');
+    settings.ontoggle=()=>{ if(settings.isConnected)settingsOpen=settings.open; };
   }
   function placeEconomicControl() {
     if (fullEditor) return;
@@ -4709,7 +5630,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const candidate = normalize(project);
     rememberWorkspace();
     closeModal();
-    guidedStep = null;
+    settingsOpen = false;
     return installProject(candidate, options);
   }
   function templates(){try{return window.ModelEngine.templates();}catch(_){try{return window.ModelTemplates.list();}catch(_){return [];}}}
@@ -4730,21 +5651,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function notify(message){clearTimeout(toastTimer);$('#toast-root').innerHTML='<div class="toast">'+esc(message)+'</div>';toastTimer=setTimeout(()=>{$('#toast-root').innerHTML='';},3600);}
   function autosave(){captureAnalysis();if(state.branchContext){state.autosave='Branch draft · apply to save in the tree';return;}try{localStorage.setItem(STORE,JSON.stringify(state.project));state.autosave='Saved in this browser';}catch(_){state.autosave='Browser save unavailable · download your model';}}
   function commit(fn,options={}){if(state.busy||state.ioBusy)return false;pristineStarter=false;state.history.push(JSON.stringify(state.project));if(state.history.length>50)state.history.shift();state.future=[];fn();state.stale=true;state.owsa=null;state.psa=null;state.errors=[];state.warnings=[];autosave();if(options.render===false)refreshEditorChrome();else render();return true;}
-  function installProject(p, options={}){if(state.busy||state.ioBusy){notify('Wait for the current operation to finish before changing models.');return false;}state.project=normalize(p);pristineStarter=options.analyze===false;guidedStep=null;state.strategyId=state.project.strategies[0].id;state.nodeId=state.project.strategies[0].tree?.id||null;state.tab='build';state.buildTab=state.project.type==='markov'?'diagram':'tree';state.treeDiagramMode='all';state.inputStrategyId=null;state.result=null;state.owsa=null;state.psa=null;state.history=[];state.future=[];state.errors=[];state.warnings=[];state.stale=false;Object.assign(state,analysisSettings(state.project,state.project.analysis));if(options.save!==false)autosave();if(options.analyze!==false&&window.ModelEngine)run(false);else render();}
+  function installProject(p, options={}){if(state.busy||state.ioBusy){notify('Wait for the current operation to finish before changing models.');return false;}state.project=normalize(p);pristineStarter=options.analyze===false;settingsOpen=false;state.strategyId=state.project.strategies[0].id;state.nodeId=state.project.strategies[0].tree?.id||null;state.tab='build';state.buildTab=state.project.type==='markov'?'diagram':'tree';state.treeDiagramMode='all';state.inputStrategyId=null;state.result=null;state.owsa=null;state.psa=null;state.history=[];state.future=[];state.errors=[];state.warnings=[];state.stale=false;Object.assign(state,analysisSettings(state.project,state.project.analysis));if(options.save!==false)autosave();if(options.analyze!==false&&window.ModelEngine)run(false);else render();}
   function run(goToResults=true){if(state.busy||state.ioBusy)return null;try{state.result=window.ModelEngine.run(state.project,{comparatorId:state.comparatorId});state.errors=state.result.errors||[];state.warnings=state.result.warnings||[];state.stale=!state.result.valid;if(goToResults)state.tab='results';render();if(goToResults)focusPage();return state.result;}catch(e){state.errors=[e.message||String(e)];state.result=null;if(goToResults)state.tab='results';render();return null;}}
   function field(label,value,attrs='',help=''){return '<label><span>'+esc(label)+'</span><input value="'+esc(value)+'" '+attrs+'>'+ (help?'<div class="help">'+help+'</div>':'')+'</label>';}
   function select(label,value,options,attrs=''){return '<label><span>'+esc(label)+'</span><select '+attrs+'>'+options.map(o=>'<option value="'+esc(o[0])+'" '+(String(value)===String(o[0])?'selected':'')+' '+(o[2]?'disabled':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';}
   function notice(){return (state.errors.length?'<div class="notice error" role="alert"><strong>Please check these model inputs</strong><ul>'+state.errors.map(e=>'<li>'+esc(typeof e==='string'?e:e.message||JSON.stringify(e))+'</li>').join('')+'</ul></div>':'')+(state.warnings.length?'<details class="notice"><summary>'+state.warnings.length+' modelling note'+(state.warnings.length===1?'':'s')+'</summary><ul>'+state.warnings.map(e=>'<li>'+esc(typeof e==='string'?e:e.message||JSON.stringify(e))+'</li>').join('')+'</ul></details>':'');}
   function header(){const p=state.project;return '<a class="skip-workspace" href="#workspace-main">Skip to workspace</a><header class="app-header"><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 8h7m4 0h7M7 24h7m4 0h7M16 10v12" stroke="#88d3db" stroke-width="2"/><circle cx="6" cy="8" r="3" fill="#fff"/><circle cx="26" cy="8" r="3" fill="#fff"/><circle cx="6" cy="24" r="3" fill="#fff"/><circle cx="26" cy="24" r="3" fill="#fff"/><rect x="12" y="4" width="8" height="8" rx="2" fill="#88d3db"/><rect x="12" y="20" width="8" height="8" rx="2" fill="#88d3db"/></svg></div><div><strong>ModelLab</strong><small>Health economics</small></div></div><div class="header-tools"><button class="btn" data-action="new">Start a model</button><button class="btn" data-action="examples">Examples</button><button class="btn" data-action="import">Open model</button><button class="btn" data-action="save">Save model JSON</button><button class="btn" data-action="export-menu">Export</button></div></header>'+
-    '<section class="project-bar"><div class="project-meta"><input class="project-title" aria-label="Model name" data-scope="project" data-field="name" value="'+esc(p.name)+'"><div class="project-subline"><span class="pill teal">'+(p.type==='markov'?'Markov cohort':isHybrid(p)?'Decision tree + Markov':'Decision tree')+'</span><span>'+p.strategies.length+(p.strategies.length===1?' strategy':' strategies')+'</span><span>'+esc(state.autosave)+'</span><span class="pill '+(state.stale?'amber':'')+'">'+(state.errors.length&&!state.result?.valid?'Check inputs':state.stale?'Inputs changed · rerun':state.result?.valid?'Results current':'Ready to build')+'</span></div></div><div class="project-actions"><button class="btn icon" data-action="undo" title="Undo" aria-label="Undo" '+(!state.history.length||state.busy?'disabled':'')+'>↶</button><button class="btn icon" data-action="redo" title="Redo" aria-label="Redo" '+(!state.future.length||state.busy?'disabled':'')+'>↷</button><button class="btn primary" data-action="run" '+(state.busy?'disabled':'')+'>▶ Run analysis</button></div></section>'+
-    branchBanner()+'<nav class="main-nav" aria-label="Main navigation">'+[['build','Build model'],['results','Results'],['sensitivity','Sensitivity'],['guide','Guide'],['about','About &amp; licence']].filter(t=>t[0]!=='sensitivity'||fullEditor).map(t=>'<button data-tab="'+t[0]+'" class="'+(state.tab===t[0]?'active':'')+'" aria-current="'+(state.tab===t[0]?'page':'false')+'">'+t[1]+'</button>').join('')+'</nav>';}
+    '<section class="project-bar"><div class="project-meta"><input class="project-title" aria-label="Model name" data-scope="project" data-field="name" value="'+esc(p.name)+'"><div class="project-subline"><span class="pill teal">'+(p.type==='markov'?'Markov cohort':isHybrid(p)?'Decision tree + Markov':'Decision tree')+'</span><span>'+p.strategies.length+(p.strategies.length===1?' strategy':' strategies')+'</span><span>'+esc(state.autosave)+'</span><span class="pill '+(state.stale?'amber':'')+'">'+(state.errors.length&&!state.result?.valid?'Check inputs':state.stale?(simpleView()?'Inputs changed':'Inputs changed · rerun'):state.result?.valid?'Results current':'Ready to build')+'</span></div></div><div class="project-actions"><button class="btn icon" data-action="undo" title="Undo" aria-label="Undo" '+(!state.history.length||state.busy?'disabled':'')+'>↶</button><button class="btn icon" data-action="redo" title="Redo" aria-label="Redo" '+(!state.future.length||state.busy?'disabled':'')+'>↷</button>'+(simpleView()?'':'<button class="btn primary" data-action="run" '+(state.busy?'disabled':'')+'>▶ Run analysis</button>')+'</div></section>'+
+    branchBanner()+'<nav class="main-nav" aria-label="Main navigation">'+[['build','Build model'],['results','Results'],['sensitivity','Sensitivity'],['guide','Guide'],['about','About &amp; licence']].filter(t=>simpleView()?['build','results'].includes(t[0]):t[0]!=='sensitivity'||fullEditor).map(t=>'<button data-tab="'+t[0]+'" '+(simpleView() && t[0]==='results'?'data-action="run"':'')+' class="'+(state.tab===t[0]?'active':'')+'" aria-current="'+(state.tab===t[0]?'page':'false')+'">'+t[1]+'</button>').join('')+'</nav>';}
   function sidebar(){const p=state.project,s=p.settings;return '<aside class="side-panel"><section class="side-section"><div class="section-eyebrow">'+(p.type==='markov'&&p.strategies.length===1?'Cohort':'Strategies to compare')+'</div><div class="strategy-list">'+p.strategies.map((x,i)=>'<button class="strategy-button '+(x.id===state.strategyId&&!(state.buildTab==='inputs'&&state.inputStrategyId==='all')?'active':'')+'" aria-current="'+(x.id===state.strategyId&&!(state.buildTab==='inputs'&&state.inputStrategyId==='all')?'true':'false')+'" data-strategy="'+esc(x.id)+'"><span class="strategy-number">'+(i+1)+'</span><span class="strategy-name">'+esc(x.name)+'</span></button>').join('')+'</div><div class="sidebar-actions"><button class="btn small" data-action="add-strategy">+ Add</button><button class="btn small" data-action="clone-strategy">Duplicate</button><button class="btn small quiet" data-action="delete-strategy" '+(p.strategies.length<2?'disabled':'')+' title="Remove selected strategy">Remove</button></div><p class="sidebar-note">'+strategySidebarNote()+'</p></section><section class="side-section"><details class="settings-card" '+(window.innerWidth>450?'open':'')+'><summary>Evaluation settings</summary>'+select('Outcome',s.outcome,p.type==='tree'&&!isHybrid(p)?[['qalys','QALYs'],['lifeYears','Life-years'],['custom','Custom outcome / expected utility']]:[['qalys','QALYs'],['lifeYears','Life-years']],'data-scope="settings" data-field="outcome"')+
     (p.type==='tree'&&s.outcome==='custom'?field('Outcome label',s.outcomeLabel||'Outcome','maxlength="60" data-scope="settings" data-field="outcomeLabel"')+field('One outcome unit',s.outcomeUnit||'outcome unit','maxlength="40" data-scope="settings" data-field="outcomeUnit"')+'<p class="help custom-outcome-help">Enter direct payoffs in these units. A per-attack utility score is not a QALY without a duration.</p>':'')+
     (p.type==='markov'?'<div class="settings-grid">'+field('Cycles',s.cycles,'type="number" min="1" step="1" data-scope="settings" data-field="cycles"')+field('Years per cycle',s.cycleLength,'type="number" min="0.001" step="any" data-scope="settings" data-field="cycleLength"')+'</div><p class="help horizon-help">Horizon: '+fmt(Number(s.cycles)*Number(s.cycleLength))+' years. Changing cycle length keeps the same transition values. Review every row for the new interval.</p>'+select('State reward timing',s.timing,[['end','End of cycle'],['half','Half-cycle average'],['start','Start of cycle']],'data-scope="settings" data-field="timing"'):'<p class="help">Tree durations and payoff years are specified at individual nodes.</p>')+
     '<div class="settings-grid">'+field('Cost discount (%)',Number(s.discountCost)*100,'type="number" min="0" step="any" data-scope="settings" data-field="discountCost" data-percent="true"')+field('Effect discount (%)',Number(s.discountEffect)*100,'type="number" min="0" step="any" data-scope="settings" data-field="discountEffect" data-percent="true"')+'</div>'+field('WTP per '+outcomeUnit(),s.wtp,'type="number" min="0" step="any" data-scope="settings" data-field="wtp"')+'<div class="settings-grid">'+field('Cohort size',s.cohort,'type="number" min="1" step="any" data-scope="settings" data-field="cohort"')+field('Currency label',s.currency,'maxlength="12" data-scope="settings" data-field="currency"')+'</div><p class="sidebar-note">Annual discount rates. Costs and effects are reported per initial person; counts use cohort size.</p></details></section></aside>';}
   function buildContent(){
-    if(studentTreeView()) return studentTreeBuild();
-    if(comparisonView()) return studentBuild();
+    if(simpleView()) return simpleBuild();
     const p=state.project,tabs=p.type==='markov'?[['diagram','Structure'],['inputs','Input tables'],['states','States'],['transitions','Transitions'],['rewards','Treatment costs'],['parameters','Parameters']]:[['tree','Structure'],['inputs','Input tables'],['parameters','Parameters']];
     if(!fullEditor)tabs.splice(tabs.findIndex(x=>x[0]==='parameters'),1);
     if(!tabs.some(x=>x[0]===state.buildTab))state.buildTab=tabs[0][0];
@@ -4793,7 +5713,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function resultContent(){const p=state.project,r=state.result;let text='<div class="content-header"><div><h2>Model results</h2></div><div class="content-tools"><button class="btn small primary" data-action="export-menu">Export outputs</button><button class="btn small" data-action="export">CSV tables</button><button class="btn small" data-action="print">Print / PDF</button></div></div>'+notice()+'<div class="print-only print-heading"><h1>'+esc(p.name)+'</h1><p>'+esc(p.type==='markov'?'Markov cohort model':isHybrid(p)?'Combined decision tree and Markov':'Decision tree')+' · '+esc(p.settings.currency)+' · '+esc(outcome())+' · WTP '+fmt(Number(p.settings.wtp),0)+'</p></div>';
     if(state.stale&&!state.errors.length)return text+'<div class="empty-state card"><h3>Your model inputs have changed</h3><p>Run the model again to refresh the charts and tables.</p><button class="btn primary" data-action="run">Run analysis</button></div>';
-    if(!r?.valid)return text+'<div class="empty-state card"><h3>'+(state.errors.length?'Resolve the input issues above':'Ready when you are')+'</h3><p>Check the input values, then run the analysis again.</p><button class="btn" data-build-tab="inputs">Review input tables</button> <button class="btn primary" data-action="run">Run analysis</button></div>';
+    if(!r?.valid)return text+'<div class="empty-state card"><h3>'+(state.errors.length?'Resolve the input issues above':'Ready when you are')+'</h3><p>Check the input values, then run the analysis again.</p><button class="btn" data-tab="build">Review model inputs</button> <button class="btn primary" data-action="run">Run analysis</button></div>';
     const cohortFirst=!fullEditor && window.ModelCharts?.hasPatientCounts?.(p);
     if(cohortFirst)text+='<div id="results-charts"></div>';
     if(p.strategies.length>1)text+='<div class="comparison-strip">'+
@@ -4868,11 +5788,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     document.querySelectorAll('.main-panel > .notice').forEach(item=>item.remove());
   }
   function guideContent(){
-    if(!fullEditor) return '<div class="content-header"><h2>Student guide</h2></div>'+
-      '<section class="card"><h3>Decision tree</h3><p>Open <strong>Branches</strong> and choose a strategy. Follow its connected nodes from the first event to an outcome. Select a node to see its complete path, name it or add what happens next. A chance event divides patients by probability. A decision compares options. A terminal outcome ends the path.</p><p>For example, under a treatment, select “Response” and add a chance event for “Relapse” and “No relapse”. Probabilities there apply only to people who responded. Use <strong>Input tables</strong> to review all the numbers for a strategy, then run the model and inspect <strong>Pathways</strong> in Results.</p></section>'+
-      '<section class="card"><h3>Markov model</h3><p>Enter the starting population, health states and duration. Each strategy has its own transition table. Read across a row to see where people can go from one state in one cycle. Type numbers or arithmetic directly and use <code>auto</code> for one remainder per row. For a 68-week observation, use one cycle of 68 weeks.</p><p>Run the model and open <strong>Patient counts</strong> to compare the expected number in each state and download both charts.</p></section>'+
-      '<section class="card"><h3>Decision tree + Markov</h3><p>Build the initial events in <strong>Branches</strong>. A branch can end in a terminal outcome or continue into its own Markov cohort. Select a cohort node to edit its states and transitions, then choose <strong>Apply branch &amp; return</strong>. When both strategies lead directly into comparable cohorts, <strong>Cohort inputs</strong> lets you enter their common duration and compare their transition tables together.</p></section>'+
-      '<section class="card"><h3>Save and reopen</h3><p>Use <strong>Save model JSON</strong> to download an editable model and <strong>Open model</strong> to reopen it. Excel and PowerPoint exports work offline. The <strong>Full editor</strong> includes named parameters and sensitivity analysis.</p></section>';
+    if(simpleView()) return '<div class="content-header"><h2>Model guide</h2></div>'+
+      '<section class="card"><h3>Decision tree</h3><p>Choose a strategy and select an event in its diagram. Enter branch probabilities as percentages. The outcomes at each chance event must total 100%. For a terminal outcome, enter its cost and health outcome on the same row. Use Add chance event to continue that pathway.</p></section>'+
+      '<section class="card"><h3>Markov model</h3><p>Set the number of cycles and their length. In the state table, enter the starting share, cost per cycle and utility. Each transition row describes where people go in one cycle and must total 100%. Select a state or arrow on the diagram to find its entry.</p></section>'+
+      '<section class="card"><h3>Decision tree + Markov</h3><p>Select a cohort in the tree to edit its states and transitions on the same page. The strategy and pathway identify the cohort you are editing.</p></section>'+
+      '<section class="card"><h3>Results and saving</h3><p>Open <strong>Results</strong> to calculate the expected cost and health outcome for each strategy. <strong>Save model JSON</strong> downloads an editable copy. Use <strong>Open model</strong> to reopen it later.</p></section>';
     return `<div class="content-header"><div><h2>A practical modelling workbench</h2><p>Create, evaluate and document health-economic models. Everything runs within this HTML file, without licence fees or a server.</p></div></div>
     <section class="card guided-guide"><h3>Structure → Input tables → Run</h3><ol class="guided-stages"><li><strong>Build the structure.</strong> Choose one of the three model types under Start a model: Decision tree, Markov model, or Decision tree + Markov. Guided setup helps you name strategies, add branches or states, and check your draft. The direct editor is available too.</li><li><strong>Enter inputs together.</strong> Click Edit inputs in tables. Select a strategy to see its compact probability, cost and outcome tables. Expand details for expressions, advanced fields and shared settings. You can edit rows in any order.</li><li><strong>Evaluate.</strong> Check probability totals, click Run analysis, then review the graphs, tables and sensitivity analyses.</li></ol><p>Within Guided setup, Edit all model inputs in tables offers the same layout for your draft. Apply the draft when ready; Cancel keeps the committed model unchanged. Undo and Redo are available for edits made directly in the main workspace.</p><p><strong>Choosing a model:</strong> all three model types are available together in Start a model. Ordinary decision trees contain decision, chance and terminal nodes; choose Decision tree + Markov when you need cohort branches. Symbols use consistent colours, and compact input tables focus on the selected strategy. New models default to USD. Existing models and examples retain their stated currency; relabelling a currency does not convert any cost.</p></section>
     ${symbolLegend(false)}
@@ -4960,11 +5880,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     window.scrollTo(0,0);
   }
-  function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div class="app-layout">'+(state.tab==='build'&&!comparisonView()&&!studentTreeView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!comparisonView()&&!studentTreeView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
+  function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div class="app-layout">'+(state.tab==='build'&&!simpleView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!simpleView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="guide">Guide</button> <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
     mountInputTables();
-    mountPathways();
-    mountStudentEditor();
-    try{if($('#model-diagram')&&window.ModelCharts){if((state.project.type==='markov'||state.treeDiagramMode==='all')&&window.ModelCharts.renderModelDiagram)window.ModelCharts.renderModelDiagram(state.project,$('#model-diagram'),{onSelectNode:(id,strategyId)=>{if(strategyId)state.strategyId=strategyId;state.nodeId=typeof id==='object'?id.id:id;render();}});else window.ModelCharts.renderDiagram(state.project,strategy(),$('#model-diagram'),{selectedNodeId:state.nodeId,onSelectNode:id=>{state.nodeId=typeof id==='object'?id.id:id;render();}});}if($('#results-charts')&&state.result?.valid&&!state.stale)window.ModelCharts.renderResults(state.project,state.result,$('#results-charts'),{student:!fullEditor});if($('#sensitivity-charts')&&(state.owsa||state.psa))window.ModelCharts.renderSensitivity(state.project,state.owsa,state.psa,$('#sensitivity-charts'),{comparatorId:state.comparatorId,targetId:state.targetId,wtp:state.project.settings.wtp});}catch(e){console.error(e);const box=$('#results-charts')||$('#model-diagram')||$('#sensitivity-charts');if(box)box.innerHTML='<div class="notice error">Could not draw this view: '+esc(e.message)+'</div>';}
+    mountSimpleEditor();
+    try{if($('#model-diagram')&&window.ModelCharts){if((state.project.type==='markov'||state.treeDiagramMode==='all')&&window.ModelCharts.renderModelDiagram)window.ModelCharts.renderModelDiagram(state.project,$('#model-diagram'),{onSelectNode:(id,strategyId)=>{if(strategyId)state.strategyId=strategyId;state.nodeId=typeof id==='object'?id.id:id;render();}});else window.ModelCharts.renderDiagram(state.project,strategy(),$('#model-diagram'),{selectedNodeId:state.nodeId,onSelectNode:id=>{state.nodeId=typeof id==='object'?id.id:id;render();}});}if($('#results-charts')&&state.result?.valid&&!state.stale)window.ModelCharts.renderResults(state.project,state.result,$('#results-charts'),{student:!fullEditor,economicFirst:simpleView()});if($('#sensitivity-charts')&&(state.owsa||state.psa))window.ModelCharts.renderSensitivity(state.project,state.owsa,state.psa,$('#sensitivity-charts'),{comparatorId:state.comparatorId,targetId:state.targetId,wtp:state.project.settings.wtp});}catch(e){console.error(e);const box=$('#results-charts')||$('#model-diagram')||$('#sensitivity-charts');if(box)box.innerHTML='<div class="notice error">Could not draw this view: '+esc(e.message)+'</div>';}
     placeEconomicControl();
     lockEditorControls();
     window.scrollTo(0,scroll);}
@@ -5017,8 +5936,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     ];
     const choices = types.map(([key,title,help,symbol]) =>
       '<button class="template-card" data-new-type="'+key+'"><span class="model-symbol" aria-hidden="true">'+nodeSymbol('decision')+' → '+nodeSymbol(symbol)+'</span><strong>'+title+'</strong><p>'+help+'</p></button>').join('');
-    modal('Start a model', '<div class="new-comparison"><p>Follow the same starting population under two treatments.</p><button class="btn primary" data-action="new-comparison">Compare two strategies</button></div>'+
-      '<h3>Choose a model type</h3><div class="template-grid three-choices">'+choices+'</div>'+recoveryControl());
+    modal('Start a model','<div class="template-grid three-choices">'+choices+'</div>'+
+      '<details class="direct-choice"><summary>Guided setup</summary><div class="content-tools">'+
+      types.map(([key,title])=>'<button class="btn small" data-guided-type="'+key+'">'+title+'</button>').join('')+
+      '</div></details>'+recoveryControl());
   }
 
   function chooseDetailedModel(){
@@ -5077,7 +5998,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const nodes=allNodes(owner.tree);
       const path=[];
       for (let entry=nodes.find(item=>item.node===node); entry; entry=nodes.find(item=>item.node===entry.parent)) path.unshift(entry.node.name);
-      state.branchContext={snapshot:{...state},ownerId:owner.id,nodeId,parentStep:guidedStep,breadcrumb:[owner.name,...path].join(' › ')};
+      state.branchContext={snapshot:{...state},ownerId:owner.id,nodeId,breadcrumb:[owner.name,...path].join(' › ')};
       installProject(draft,{save:false,analyze:false});
       state.branchContext.initial=JSON.stringify(state.project);
       state.autosave='Branch draft · apply to save in the tree';
@@ -5085,7 +6006,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if(guided)launchWizard(state.project);
       return true;
     } catch(e) {
-      if(state.branchContext){guidedStep=state.branchContext.parentStep;Object.assign(state,state.branchContext.snapshot);state.branchContext=null;render();}
+      if(state.branchContext){Object.assign(state,state.branchContext.snapshot);state.branchContext=null;render();}
       notify('Could not open this Markov branch: '+e.message);
       return false;
     }
@@ -5104,13 +6025,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(!validated.valid && (wasValid || sharedChanged)){
       state.errors=validated.errors;render();notify('Resolve the combined model errors before applying the branch.');return false;
     }
-    Object.assign(state,ctx.snapshot);state.branchContext=null;guidedStep=ctx.parentStep;
+    Object.assign(state,ctx.snapshot);state.branchContext=null;
     commit(()=>{state.project=parent;state.strategyId=ctx.ownerId;state.nodeId=ctx.nodeId;state.tab='build';state.buildTab='tree';state.treeDiagramMode='all';});
     if(validated.valid){run(false);notify('Cohort applied. The decision tree has been evaluated.');}
     else notify('Cohort applied. Complete the remaining branches before running the model.');
     return true;
   }
-  function cancelBranch(){const ctx=state.branchContext;if(!ctx||state.busy||state.ioBusy)return false;if(JSON.stringify(state.project)!==ctx.initial&&!confirm('Discard this branch draft and return to the unchanged decision tree?'))return false;Object.assign(state,ctx.snapshot);state.branchContext=null;guidedStep=ctx.parentStep;render();notify('Returned to the decision tree. Branch changes were discarded.');return true;}
+  function cancelBranch(){const ctx=state.branchContext;if(!ctx||state.busy||state.ioBusy)return false;if(JSON.stringify(state.project)!==ctx.initial&&!confirm('Discard this branch draft and return to the unchanged decision tree?'))return false;Object.assign(state,ctx.snapshot);state.branchContext=null;render();notify('Returned to the decision tree. Branch changes were discarded.');return true;}
   function chooseExport(){const ready=state.result?.valid&&!state.stale&&!state.busy,available=!!window.ModelExports;let inputsValid=false;try{inputsValid=window.ModelEngine.run(state.project).valid;}catch(_){}modal('Export your work','<p class="muted">Files are created in your browser and work offline. Excel inputs can be opened again with <strong>Open model</strong>.</p>'+(state.branchContext?'<div class="notice">This exports the current branch draft. Apply and return to export the full decision tree.</div>':'')+'<div class="export-options">'+[
       ['inputs','Editable inputs · Excel','Settings, shared parameters, states, transitions and tree payoffs, plus the complete model for reimport.',available&&inputsValid],
       ['results','Results & cycle tables · Excel','CEA summary, individual pathways, cohort traces, outcomes for every cycle and any completed sensitivity analyses.',available&&ready],
@@ -5155,6 +6076,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   document.addEventListener('change',event=>{const el=event.target;if(wizardOpen()||el.closest?.('#wizard-root')||el.closest?.('#model-input-tables'))return;if(!state.project)return;if(state.busy||state.ioBusy){if(el.id==='import-file')el.value='';render();return;}if(el.id==='import-file'){const file=el.files?.[0];el.value='';if(file)importFile(file);return;}
+    if(el.id==='simple-strategy'){state.strategyId=el.value;render();return;}
     if(el.id==='node-picker'){state.nodeId=el.value;render();return;}
     if(el.id==='tree-diagram-view'){state.treeDiagramMode=el.value==='all'?'all':'selected';render();return;}
     if(el.id==='comparator-select'||el.id==='sensitivity-comparator'){const returnToComparison=!!el.closest('[data-economic-panel]');state.comparatorId=el.value;if(state.targetId===state.comparatorId||!state.project.strategies.some(s=>s.id===state.targetId))state.targetId=(state.project.strategies.find(s=>s.id!==state.comparatorId)||state.project.strategies[0]).id;state.owsa=null;state.psa=null;autosave();run(false);
@@ -5192,7 +6114,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(scope==='settings'&&key==='outcome'&&state.project.type==='tree')notify('Outcome units changed. Review direct payoffs; values are not automatically converted. Custom outcomes require direct entries.');
   });
   document.addEventListener('click',async event=>{if(wizardOpen()||event.target.closest?.('#wizard-root')||event.target.closest?.('#model-input-tables'))return;const button=event.target.closest('button,[data-close-modal]');if(!button)return;if(button.hasAttribute('data-close-modal')){closeModal();return;}if(!state.project)return;
-    if(button.dataset.tab){state.tab=button.dataset.tab;render();focusPage();return;}if(button.dataset.buildTab){if(button.dataset.buildTab==='parameters')fullEditor=true;guidedStep=null;state.tab='build';state.buildTab=button.dataset.buildTab;render();focusPage();return;}if(button.dataset.strategy){state.strategyId=button.dataset.strategy;state.inputStrategyId=null;state.nodeId=strategy().tree?.id||null;render();return;}
+    if(button.dataset.tab){if(button.dataset.tab==='results' && simpleView() && (state.stale || !state.result?.valid)){run(true);return;}state.tab=button.dataset.tab;render();focusPage();return;}if(button.dataset.buildTab){if(button.dataset.buildTab==='parameters')fullEditor=true;settingsOpen=false;state.tab='build';state.buildTab=button.dataset.buildTab;render();focusPage();return;}if(button.dataset.strategy){state.strategyId=button.dataset.strategy;state.inputStrategyId=null;state.nodeId=strategy().tree?.id||null;render();return;}
     if(state.ioBusy||(state.busy&&!['save','export','print','cancel-psa','toggle-transition-costs'].includes(button.dataset.action))){notify('Wait for the PSA run to finish or cancel it before editing inputs.');return;}
     if(button.dataset.guidedType){const type=button.dataset.guidedType;const p=startingProject(type);launchWizard(p,true);return;}
     if(button.dataset.guidedTemplate){const p=templates().find(x=>x.id===button.dataset.guidedTemplate);if(p)launchWizard(p,true);else notify('This example is unavailable in this build.');return;}
@@ -5204,15 +6126,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       fullEditor=false;
       installReplacement(startingProject('comparison'),{analyze:false});focusPage();return;
     }
-    if(['student-guide','previous-student-step','next-student-step'].includes(action)) {
-      const steps=studentTreeView()?treeSections():studentSteps;
-      if(action==='student-guide')guidedStep=guidedStep===null?0:null;
-      else guidedStep=Math.max(0,Math.min(steps.length-1,(guidedStep||0)+(action==='next-student-step'?1:-1)));
-      if(studentTreeView() && guidedStep!==null)state.buildTab=steps[guidedStep][0];
-      render();focusPage();return;
-    }
     if(action==='switch-editor') {
-      fullEditor=!fullEditor;guidedStep=null;state.tab='build';
+      fullEditor=!fullEditor;settingsOpen=false;state.tab='build';
       state.buildTab=state.project.type==='markov'?'diagram':'tree';
       render();focusPage();return;
     }
@@ -5336,7 +6251,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const backup=JSON.parse(localStorage.getItem(recoveryKey));
       if(backup?.project)previousWorkspace={project:normalize(backup.project),time:backup.time};
     } catch(_) {}
-    try{const saved=localStorage.getItem(STORE);if(saved){p=normalize(JSON.parse(saved));state.autosave='Restored from this browser';}}catch(_){}const restored=!!p;if(!p)p=startingProject('comparison');installProject(p,{save:false,analyze:restored});if(!state.autosave)autosave();render();}
+    try{const saved=localStorage.getItem(STORE);if(saved){p=normalize(JSON.parse(saved));state.autosave='Restored from this browser';}}catch(_){}const restored=!!p;if(!p)p=startingProject('tree');installProject(p,{save:false,analyze:restored});if(!state.autosave)autosave();render();}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 

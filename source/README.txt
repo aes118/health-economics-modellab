@@ -1,6 +1,6 @@
 MODELLAB SOURCE PACKAGE
 
-Release 0.9 | 7 December 2026 | Anderson E. Stanciole
+Release 0.10 | 8 December 2026 | Anderson E. Stanciole
 
 REPRODUCE THIS RELEASE
 
@@ -16,15 +16,23 @@ build_manifest.json. The repository root contains the published copy of that
 HTML and manifest. Use the root HTML for distribution and check its SHA-256
 against the manifest after rebuilding.
 
-The student comparison uses src/student.js and src/student.css. The
-branch outline and selected-node editor use src/pathways.js and
-src/pathways.css. The student view and full editor use the same model
-schema and numerical engine. The repository root contains the quickstart,
-ModelLab_Student_Guide_v0_9.md and ModelLab_Student_Guide_v0_9.pdf.
-The guide covers a nested decision tree, a branch entering a cohort and
-a two-strategy Markov comparison with checks that can be calculated by hand.
+The default editor shows the diagram and inputs on one page in all three
+model types. The tree editor uses pathways.js and simple-tree.js. The
+standalone and embedded cohorts share simple-markov.js. Simple fields
+display numerical values from the existing model schema. State costs in
+the project remain annual rates. The state table shows cost per cycle.
+The full editor is accessible through Model settings. The version 0.9
+student guide contains worked examples using the previous interface.
 
-Current UI regression checks (Playwright and Chromium):
+Current browser regression (Playwright and Chromium):
+
+  node qa/simple_editor.cjs deliverables/Health_Economics_ModelLab.html
+
+An optional second argument supplies a two-arm decision tree with Markov
+cohorts for an additional import, editing and save/reopen check.
+Set CHROME_PATH to select a local Chromium executable.
+
+Version 0.9 regression tests for the previous interface:
 
   node qa/pathways_09.cjs deliverables/Health_Economics_ModelLab.html
   node qa/student_workflow.cjs deliverables/Health_Economics_ModelLab.html

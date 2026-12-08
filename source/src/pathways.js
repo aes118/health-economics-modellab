@@ -64,6 +64,7 @@
 
   function mount(host, project, options = {}) {
     if (!host || project?.type !== 'tree' || !project.strategies?.length) return null;
+    const simple = options.simple === true;
     let current = project;
     let strategyId = project.strategies.find(s => s.id === options.strategyId)?.id || project.strategies[0].id;
     let nodeId = options.nodeId;
@@ -138,19 +139,37 @@
       let chanceTag = '';
       if (parent?.type === 'chance') {
         const p = incoming?.values.get(node.id);
-        const short = p === undefined ? 'p = '+(node.prob || '…') : 'p = '+Number(p.toPrecision(6));
+        const short = simple ? global.SimpleTree.percent(p) :
+          p === undefined ? 'p = '+(node.prob || '…') : 'p = '+Number(p.toPrecision(6));
         chanceTag = '<span class="pw-prob">'+escape(short)+'</span>';
       }
       return '<li><div class="pw-node-line">'+toggle+'<button type="button" class="pw-node" data-pw-node="'+escape(node.id)+'" aria-pressed="'+selectedHere+'">'+
-        symbol(node.type)+'<span class="pw-node-name">'+escape(node.name)+'</span><span class="pw-kind">'+escape(labels[node.type])+'</span>'+
-        chanceTag+'</button></div>'+(items?'<ul>'+items+'</ul>':'')+'</li>';
+        symbol(node.type)+'<span class="pw-node-name">'+escape(displayName(node))+'</span>'+
+        (simple && displayName(node)===labels[node.type] ? '' : '<span class="pw-kind">'+escape(labels[node.type])+'</span>')+chanceTag+'</button></div>'+(items?'<ul>'+items+'</ul>':'')+'</li>';
+    }
+    function displayName(node) {
+      if (simple && node.type === 'markov' && /^(Comparator|Intervention) · Markov process$/i.test(node.name || '')) return 'Markov cohort';
+      return node.name;
     }
     function outlineHTML() {
+      if (simple) {
+        const arms=current.strategies.map(s=>{
+          const active=s.id===strategyId;
+          const pick='<button type="button" class="pw-tab" aria-pressed="'+active+'" data-pw-strategy="'+
+            escape(s.id)+'">'+escape(s.name)+'</button>';
+          return '<li><div class="pw-node-line">'+pick+'</div>'+(active?'<ul>'+branchRow(s.tree,null,null)+'</ul>':'')+'</li>';
+        });
+        return '<div class="simple-section-head"><h3>Pathway diagram</h3>'+button('add-strategy','Add strategy')+
+          '</div><div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Decision tree"><li>'+
+          '<div class="pw-node-line">'+symbol('decision')+'<strong>'+escape(current.decisionLabel || 'Choose strategy')+
+          '</strong></div><ul>'+arms.join('')+'</ul></li></ul></div>'+strategyControls();
+      }
       return '<h3>Branch outline</h3><p class="pw-note">Select a node to edit it. The lines connect each event or decision to its branches.</p>'+
         '<div class="pw-outline-scroll"><ul class="pw-outline" aria-label="Branches for '+escape(strategy().name)+'">'+
         branchRow(strategy().tree,null,null)+'</ul></div>';
     }
     function strategyControls() {
+      if (simple) return global.SimpleTree.strategyControls(current,strategy());
       return '<div class="pw-strategies"><h2>Strategies</h2><div class="pw-tabs" aria-label="Select a strategy">'+
         current.strategies.map(s=>'<button type="button" class="pw-tab" aria-pressed="'+(s.id===strategyId)+'" data-pw-strategy="'+escape(s.id)+'">'+escape(s.name)+'</button>').join('')+
         button('add-strategy','Add strategy','quiet')+'</div><details data-pw-details="strategy"><summary>Strategy settings</summary><div class="pw-fields">'+
@@ -172,6 +191,12 @@
     }
     function detailHTML() {
       const rec=selected(), n=rec.node, parent=rec.parent;
+      if (simple) {
+        const path=[];
+        for (let part=rec; part; part=part.parent && outline.get(part.parent.id)) path.unshift(displayName(part.node));
+        return global.SimpleTree.selectedInputs({project:current,node:n,parent,path:[strategy().name,...path],
+          status:probabilities(n.type==='chance' || n.type==='decision' ? n : parent),hybrid:hybrid(),symbol});
+      }
       const leaf=n.type==='terminal', markov=n.type==='markov';
       const unit=global.ModelEngine?.outcomeLabel(current)||'Outcome', currency=current.settings.currency;
       const path='<div class="pw-path"><span>Selected path</span><div data-pw-path>'+ancestry().map(escape).join(' <b aria-hidden="true">›</b> ')+'</div></div>';
@@ -197,6 +222,19 @@
          button('add-sibling',parent.type==='decision'?'Add another option here':'Add another branch here')+
          ((parent.children||[]).length>1?button('delete-branch','Remove this branch','quiet'):'')+'</details>':'');
     }
+    function mountCohort() {
+      const container=host.querySelector('[data-pw-cohort]');
+      if (!simple || !container || selected()?.node.type!=='markov') return;
+      options.mountCohort?.(container,current,{strategyId,nodeId,onChange(next) {
+        if (!container.isConnected) return false;
+        // The surrounding tree fields may have changed since the cohort was mounted.
+        const updatedNode=nodes(next.strategies.find(s=>s.id===strategyId)?.tree).get(nodeId)?.node;
+        if (!updatedNode?.markovModel) return false;
+        const merged=clone(current), owner=merged.strategies.find(s=>s.id===strategyId);
+        nodes(owner.tree).get(nodeId).node.markovModel=updatedNode.markovModel;
+        return apply(merged,strategyId,nodeId,false);
+      }});
+    }
     function indexRows() {
       treeButtons=new Map(Array.from(host.querySelectorAll('[data-pw-node]'),el=>[el.dataset.pwNode,el]));
     }
@@ -207,11 +245,12 @@
     function render() {
       reindex();
       const opened = new Set(Array.from(host.querySelectorAll('details[open][data-pw-details]'), el=>el.dataset.pwDetails));
-      host.innerHTML='<section data-pathways class="pw-editor">'+strategyControls()+
-        '<div class="pw-columns"><section class="pw-card" data-pw-outline>'+outlineHTML()+'</section>'+
-        '<section class="pw-card pw-inspector" data-pw-inspector>'+detailHTML()+'</section></div>'+
+      host.innerHTML='<section data-pathways class="pw-editor'+(simple?' simple-tree':'')+'">'+(simple?'':strategyControls())+
+        '<div class="'+(simple?'simple-tree-content':'pw-columns')+'"><section class="pw-card" data-pw-outline>'+outlineHTML()+'</section>'+
+        '<section class="pw-card pw-inspector'+(simple?' simple-inputs':'')+'" data-pw-inspector>'+detailHTML()+'</section></div>'+
         '<p role="status" aria-live="polite" class="pw-feedback">'+escape(notice)+'</p></section>';
       indexRows();
+      mountCohort();
       host.querySelectorAll('[data-pw-details]').forEach(el=>{if (opened.has(el.dataset.pwDetails)) el.open=true;});
     }
     function choose(sid,nid,focus=false) {
@@ -228,6 +267,7 @@
         treeButtons.get(previous)?.setAttribute('aria-pressed','false');
         treeButtons.get(nodeId)?.setAttribute('aria-pressed','true');
         host.querySelector('[data-pw-inspector]').innerHTML=detailHTML();
+        mountCohort();
         host.querySelector('.pw-feedback').textContent='';
       }
       if (focus) treeButtons.get(nodeId)?.focus({preventScroll:true});
@@ -238,17 +278,36 @@
       return true;
     }
     function change(input) {
-      const key=input.dataset.pwField, raw=input.value.trim(), owner=input.dataset.pwOwner;
+      const key=input.dataset.pwField, owner=input.dataset.pwOwner;
+      let raw=input.value.trim();
       if (!key || !owner) return;
       const strategyField=key==='strategyName' || key==='initialCost';
       const prop=key==='strategyName'?'name':key;
       const old=strategyField ? strategy() : outline.get(owner)?.node;
-      if (!old || owner!==old.id || String(old[prop]??'')===raw) return;
+      if (!old || owner!==old.id) return;
+      if (simple && prop!=='name') {
+        if (raw===input.dataset.originalDisplay) return;
+        const displayed=input.dataset.originalDisplay;
+        raw=global.SimpleFields.read(input);
+        if (raw===null || (key==='prob' && (Number(raw)<0 || Number(raw)>1))) {
+          input.value=displayed;
+          host.querySelector('.pw-feedback').textContent=key==='prob' ?
+            'Enter a probability between 0% and 100%. The previous value was retained.' :
+            'Enter a number. The previous value was retained.';
+          return;
+        }
+        if (displayed!=='' && Number(input.value)===Number(displayed)) return;
+      }
+      if (String(old[prop]??'')===raw) return;
       if (prop==='name' && !raw) {input.value=old.name;return;}
       const next=clone(current), st=next.strategies.find(s=>s.id===strategyId);
       const item=strategyField ? st : nodes(st.tree).get(owner).node;
       item[prop]=raw;
       if (!apply(next,strategyId,nodeId,false)) {input.value=old[prop];return;}
+      if (simple && prop!=='name') {
+        input.dataset.originalDisplay=input.value;
+        input.removeAttribute('title');
+      }
       // Keep the active inspector controls in place so Tab and following clicks retain their target.
       if (key==='name') {
         const row=treeButtons.get(owner);
@@ -264,24 +323,46 @@
           const values=probabilities(parent).values;
           for (const child of parent.children) {
             const tag=treeButtons.get(child.id)?.querySelector('.pw-prob');
-            if (tag) tag.textContent='p = '+(values.has(child.id)?Number(values.get(child.id).toPrecision(6)):child.prob||'…');
+            if (tag) tag.textContent=simple ? global.SimpleTree.percent(values.get(child.id)) :
+              'p = '+(values.has(child.id)?Number(values.get(child.id).toPrecision(6)):child.prob||'…');
+          }
+          if (simple) for (const out of host.querySelectorAll('[data-pw-remainder]')) {
+            if (parent.children.some(child=>child.id===out.dataset.pwRemainder)) {
+              out.textContent=global.SimpleTree.percent(values.get(out.dataset.pwRemainder));
+            }
           }
         }
       }
       const path=host.querySelector('[data-pw-path]');
-      path.innerHTML=ancestry().map(escape).join(' <b aria-hidden="true">›</b> ');
+      if (!simple) path.innerHTML=ancestry().map(escape).join(' <b aria-hidden="true">›</b> ');
+      else {
+        const names=[];
+        for (let part=selected(); part; part=part.parent && outline.get(part.parent.id)) names.unshift(displayName(part.node));
+        path.textContent=[strategy().name,...names].join(' › ');
+        if (key==='strategyName' && selected().node.type==='markov') {
+          mountCohort();
+        }
+      }
       host.querySelectorAll('[data-pw-strategy]').forEach(el=>{if(el.dataset.pwStrategy===strategyId)el.textContent=strategy().name;});
       const status=host.querySelector('[data-pw-total]');
-      if (status) status.textContent=probabilities(selected().node).message;
+      if (status) {
+        const rec=selected(), group=simple && rec.node.type!=='chance' ? rec.parent : rec.node;
+        const info=probabilities(group);
+        status.textContent=simple ? global.SimpleTree.totalLabel(info,group) : info.message;
+      }
       host.querySelector('.pw-feedback').textContent='';
     }
-    function structural(action) {
+    function structural(action,targetId=nodeId) {
       const next=clone(current), st=next.strategies.find(s=>s.id===strategyId);
-      const rec=nodes(st.tree).get(nodeId), n=rec.node;
+      const rec=nodes(st.tree).get(targetId), n=rec.node;
       let nextNode=n, nextStrategy=st;
       if (action === 'add-strategy') {
         const root=Object.assign(endpoint('First event','1'),{type:'chance',
           children:[endpoint('Outcome 1','0.5'),endpoint('Outcome 2','auto')]});
+        if (simple && hybrid() && current.strategies.every(s=>s.tree.type==='markov') && options.createCohort) {
+          const cohort=options.createCohort();
+          if (cohort) Object.assign(root,{type:'markov',name:'Markov cohort',children:[],markovModel:cohort});
+        }
         nextStrategy={id:id(),name:'Strategy '+(next.strategies.length+1),initialCost:'0',cycleCost:'0',transitions:{},
           transitionCosts:{},stateCosts:{},stateUtilities:{},tree:root};
         next.strategies.push(nextStrategy);nextNode=root;
@@ -295,6 +376,7 @@
         nextNode=endpoint((parent.type==='chance'?'Outcome ':'Option ')+number,
           parent.type==='chance' && parent.children.length ? '0':'1');
         parent.children.push(nextNode);
+        if (simple) nextNode=parent;
       } else if (action==='delete-branch') {
         if (!rec.parent || rec.parent.children.length<2 || !global.confirm('Remove '+n.name+' and everything after it?')) return;
         nextNode=rec.parent;
@@ -341,7 +423,7 @@
         choose(strategyId,target.dataset.pwNode||target.dataset.pwJump,true);return;
       }
       if (target.dataset.pwAction==='edit-cohort') {options.onEditCohort?.(strategyId,nodeId);return;}
-      if (target.dataset.pwAction) structural(target.dataset.pwAction);
+      if (target.dataset.pwAction) structural(target.dataset.pwAction,target.dataset.pwTarget || nodeId);
     };
     host.onkeydown=event=>{
       if (event.key==='Enter' && event.target.matches('[data-pw-field]') && !event.isComposing) {

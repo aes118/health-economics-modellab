@@ -1,51 +1,42 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.9 | Anderson E. Stanciole
+Quickstart | Version 0.10 | Anderson E. Stanciole
 
 OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.
-Select Start a model and choose a structure.
+Select Start a model and choose a model type, or use Open model to
+continue from a saved file.
 
-DECISION TREE — BRANCHES AND ENDPOINTS
-Open Build model > Branches and choose a strategy. Select a node in the
-Branch outline. Selected path shows every step from that strategy to the node.
+DECISION TREE
+Select a strategy and an event in the diagram. The table below shows the
+branches that follow that event. Type each probability as a percentage.
+The probabilities leaving a chance event must total 100%.
 
-At a chance node, enter probabilities for its immediate branches. They sum
-to 1. Add branch adds another child at this level. At an endpoint, choose
-Split by chance for a later event or Split by decision for a later choice.
-Enter a cost and health outcome at each endpoint as needed.
+Add a branch to give an event another possible outcome. To extend a single
+pathway, select its endpoint and add a later event. Edit the cost and
+health outcome directly for each endpoint. For example, if 30% of people
+have persistent symptoms and 25% of that group need urgent care, 7.5%
+of the starting population needs urgent care.
 
-Run analysis > Pathways shows how each final path contributes to the result.
-For example, if 30% have persistent symptoms and 25% of that group need
-urgent care, 7.5% of the starting population needs urgent care.
+MARKOV MODEL
+Choose the strategy you want to edit. In its state table, enter starting
+shares, costs per cycle and utility weights. Starting shares total 100%.
+In the transition table, a row shows where people in one state can move
+by the end of the cycle. Each row totals 100%.
 
-MARKOV MODEL — STATES OVER TIME
-Use Compare two strategies for a cohort comparison. Name the treatments and
-set the common starting population and duration. For 68 weeks, enter 1 cycle,
-a cycle length of 68 and the unit Weeks. Starting state proportions sum to 1.
+DECISION TREE + MARKOV
+Select a Markov cohort in the tree. Edit its states and transitions below
+the diagram. Select another cohort to edit its inputs. The path shows
+which strategy you are working on.
 
-Enter each strategy's transition table. Every row sums to 1. Use auto in
-one cell per row for its remainder. Enter numbers or arithmetic directly.
-Open Follow a state to inspect where patients in one state can go next.
-Run analysis > Patient counts shows the cohort by state and time. Download
-both charts saves a ZIP with one SVG per strategy.
+VIEW RESULTS AND SAVE
+Open Results to see the expected cost and health outcome per person.
+Save model JSON downloads the editable model. Use Open model to reopen it.
+Use Export for Excel workbooks and PowerPoint slides. For advanced inputs,
+including named parameters and formulas, open the full editor from
+model settings.
 
-DECISION TREE + MARKOV — EARLY EVENTS AND COHORT FOLLOW-UP
-Open Build model > Branches. At an M node, Split by chance adds an event
-before the cohort. To attach a cohort to a terminal endpoint, select that
-endpoint and choose Continue with a Markov cohort. Use Edit cohort on M.
-Enter the state, duration and transition inputs, then Apply branch & return.
-Check how many patients enter the cohort. A pathway reached with probability
-0.20 sends 200 of 1,000 starting patients into that cohort.
-
-SAVE AND SHARE
-Save model JSON downloads the editable model. Open model restores the file
-on the same or another computer. The Excel inputs workbook also supports
-reimport. Export the results workbook or PowerPoint for reporting.
-
-The editable and printable ModelLab_Student_Guide_v0_9 guides include worked
-examples and checks for all three structures. Earlier files can be reopened,
-including their formulas and parameters. Full editor offers further controls.
-
+The version 0.9 student guide includes worked examples and calculation
+checks for all three model types. Its screenshots show the earlier editor.
 https://github.com/aes118/health-economics-modellab
 
 Created by Anderson E. Stanciole. Original software is licensed under MIT.
