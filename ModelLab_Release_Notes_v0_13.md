@@ -1,3 +1,9 @@
+# ModelLab 0.13.3
+
+8 December 2026
+
+In Markov results, open **Patients, costs and utilities** to see state counts, mean utility, costs and QALYs for each cycle. Costs and QALYs are available per patient entering the cohort and for all entrants. Cycle 0 shows the one-off entry cost. In a combined model, cohort totals reflect the patients who reach the selected branch. The chart-data CSV and the Excel results workbook include the cycle results.
+
 # ModelLab 0.13.2
 
 8 December 2026

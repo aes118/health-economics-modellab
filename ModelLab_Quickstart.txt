@@ -1,5 +1,5 @@
 HEALTH ECONOMICS MODELLAB
-Quickstart | Version 0.13.2 | Anderson E. Stanciole
+Quickstart | Version 0.13.3 | Anderson E. Stanciole
 
 OPEN THE APP
 Download Health_Economics_ModelLab.html and open it in a desktop browser.
@@ -34,6 +34,11 @@ shares, costs per cycle and utility weights. Starting shares total 100%.
 In the transition table, a row shows where people in one state can move
 by the end of the cycle. Each row totals 100%.
 
+Under Cohort settings, enter any one-off entry cost per patient, such as
+the price of a baseline assessment. Enter 0 when there is no separate
+entry cost. For a cohort on a tree branch, only patients reaching that
+branch incur the cost.
+
 DECISION TREE + MARKOV
 To compare treatments, give each arm a Markov cohort with its own inputs.
 The treatment choice itself is the decision. Select a cohort in the tree. Edit its states and transitions below
@@ -44,6 +49,10 @@ which strategy you are working on.
 
 VIEW RESULTS AND SAVE
 Open Results to see the expected cost and health outcome per person.
+For a Markov cohort, open Results → Patients, costs and utilities for the state counts,
+mean utility, costs and QALYs in each cycle. Costs and QALYs are shown
+per entrant and for the cohort. Cycle 0 shows the starting patients and
+any entry cost.
 Save model JSON downloads the editable model. Use Open model to reopen it.
 Use Export for Excel workbooks and PowerPoint slides. For advanced inputs,
 including named parameters and formulas, open the full editor from

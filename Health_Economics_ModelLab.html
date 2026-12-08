@@ -2410,16 +2410,36 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const download=series.length>1 ? `<button class="btn" type="button" data-download-patient-charts>${series.length===2?'Download both charts':'Download all charts'} (ZIP)</button>` : '';
     const note=series.some(item=>item.branch)
       ? 'Each chart starts when patients enter the named cohort. The entry count is the starting population multiplied by the probability of reaching that branch.'
-      : 'Each strategy follows the same starting population. Fractional counts are expected averages.';
-    return `<div class="patient-counts"><div class="patient-counts-heading"><h2>Patients in each state</h2>${download}</div><p class="chart-note">${note}</p><p role="status" data-patient-download-status hidden></p><div class="patient-chart-grid">${charts}</div><h3>Expected patients by cycle</h3><div data-patient-tables></div></div>`;
+      : 'Fractional patient counts are expected averages for the starting population.';
+    const costNote=series.some(item=>item.entryTime!==undefined)
+      ? 'Costs and QALYs are discounted to cohort entry. Cohort totals use the expected number entering the branch and include only the Markov process.'
+      : 'Costs and QALYs are discounted to the start of the model. Cohort totals equal the per-entrant amounts multiplied by the starting population.';
+    return `<div class="patient-counts"><div class="patient-counts-heading"><h2>Patients in each state</h2>${download}</div>
+      <p class="chart-note">${note}</p><p role="status" data-patient-download-status hidden></p>
+      <div class="patient-chart-grid">${charts}</div><h3>Patients, costs and utility by cycle</h3>
+      <p class="chart-note">Cycle 0 shows the starting patients and any one-off entry cost. No time has passed, so QALYs are zero and a dash marks mean utility. Later rows show counts at the end of the cycle and rewards earned during it.</p>
+      <p class="chart-note">Mean utility is the undiscounted average across all entrants, with zero utility for death. It uses the model’s start, end or half-cycle timing. ${costNote}</p>
+      <div data-patient-tables></div></div>`;
   }
   const PATIENT_PAGE_SIZE=12;
+  function cycleEconomics(result,cycle,cohort) {
+    const reward=cycle ? result.rewards[cycle-1] : null;
+    const discountedCostPerEntrant=reward ? reward.cost : result.initialCost;
+    const discountedQalysPerEntrant=reward ? reward.qalys : 0;
+    return {
+      meanUtility:reward ? reward.undiscountedQalys/result.trace[1].time : null,
+      discountedCostPerEntrant,discountedQalysPerEntrant,
+      discountedCohortCost:discountedCostPerEntrant*cohort,
+      discountedCohortQalys:discountedQalysPerEntrant*cohort
+    };
+  }
   function patientTable(item,offset,index) {
     const {project,result,name}=item, clock=cohortClock(project.settings);
-    const trace=result.trace, page=trace.slice(offset,offset+PATIENT_PAGE_SIZE);
+    const trace=result.trace, page=trace.slice(offset,offset+PATIENT_PAGE_SIZE),cohort=Number(project.settings.cohort);
     const rows=page.map(row=>{
-      const values=project.states.map(state=>`<td>${num(Number(row.states[state.id])*Number(project.settings.cohort),8)}</td>`).join('');
-      return `<tr><th scope="row">${num(row.cycle,0)}</th><td>${num(row.time*clock.scale,6)}</td>${values}</tr>`;
+      const values=project.states.map(state=>`<td>${num(Number(row.states[state.id])*cohort,8)}</td>`).join('');
+      const metrics=cycleEconomics(result,row.cycle,cohort);
+      return `<tr><th scope="row">${num(row.cycle,0)}</th><td>${num(row.time*clock.scale,6)}</td>${values}<td>${num(metrics.meanUtility,8)}</td><td>${num(metrics.discountedCostPerEntrant,6)}</td><td>${num(metrics.discountedQalysPerEntrant,8)}</td><td>${num(metrics.discountedCohortCost,4)}</td><td>${num(metrics.discountedCohortQalys,8)}</td></tr>`;
     }).join('');
     let paging='';
     if(trace.length>PATIENT_PAGE_SIZE) {
@@ -2427,7 +2447,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     const timeLabel=clock.unit[0].toUpperCase()+clock.unit.slice(1);
     const timeHeading=item.branch ? timeLabel+' since entry' : timeLabel;
-    return `<div class="table-scroll"><table class="data-table patient-count-table"><caption>${esc(name)}</caption><thead><tr><th scope="col">Cycle</th><th scope="col">${timeHeading}</th>${project.states.map(s=>'<th scope="col">'+esc(s.name)+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${paging}`;
+    const cur=esc(currency(project));
+    return `<div class="table-scroll"><table class="data-table patient-count-table"><caption>${esc(name)}</caption><thead><tr><th scope="col">Cycle</th><th scope="col">${timeHeading}</th>${project.states.map(s=>'<th scope="col">'+esc(s.name)+'</th>').join('')}<th scope="col">Mean utility</th><th scope="col">Cost per entrant (${cur})</th><th scope="col">QALYs per entrant</th><th scope="col">Cohort cost (${cur})</th><th scope="col">Cohort QALYs</th></tr></thead><tbody>${rows}</tbody></table></div>${paging}`;
   }
   function bindPatientPanel(container,series) {
     const panel=container.querySelector('.patient-counts');
@@ -2573,7 +2594,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(result.results.length>1&&result.frontier?.points?.length)output['Efficient frontier']=result.frontier.points.map((r,i,points)=>flattenRow({...r,...units,comparedWith:i?points[i-1].name:null,incrementalCost:i?r.cost-points[i-1].cost:null,incrementalEffect:i?r.effect-points[i-1].effect:null}));
     result.results.forEach(r=>{
       const label=r.name+(result.results.filter(other=>other.name===r.name).length>1?' ['+r.id+']':'');
-      if(r.trace && r.trace.length)output['Cohort - '+label]=r.trace.map(row=>({cycle:row.cycle,time:row.time,alive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['state.'+id,value],['expectedCount.'+id,value*Number(project.settings.cohort)]]))}));
+      if(r.trace && r.trace.length)output['Cohort - '+label]=r.trace.map(row=>({cycle:row.cycle,time:row.time,alive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['state.'+id,value],['expectedCount.'+id,value*Number(project.settings.cohort)]])),currency:currency(project),...cycleEconomics(r,row.cycle,Number(project.settings.cohort))}));
       if(r.rewards && r.rewards.length){
         output['Cycle rewards - '+label]=r.rewards.map(row=>flattenRow(row));
         output['Cost and outcome ledger - '+label]=periodRows(r).map(row=>({cycle:row.cycle,year:row.time,currency:currency(project),outcomeUnit:outcomeUnit(project),costPerPerson:row.cost,outcomePerPerson:row.effect,cumulativeCostPerPerson:row.cumulativeCost,cumulativeOutcomePerPerson:row.cumulativeEffect}));
@@ -2589,7 +2610,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const tag=label+' / '+entry.nodeName+' ['+entry.nodeId+']',model=entry.model,branch=entry.result;
         const base={strategyId:r.id,strategy:r.name,nodeId:entry.nodeId,node:entry.nodeName,path:entry.path,reachProbability:entry.probability,expectedEntrants:Number(project.settings.cohort)*entry.probability,entryYear:entry.startTime};
         output['Markov summary - '+tag]=[{...base,conditionalCostAtEntry:branch.cost,conditionalEffectAtEntry:branch.effect,discountedCostAtAnalysisStart:entry.discountedCost,discountedEffectAtAnalysisStart:entry.discountedEffect,expectedCostPerInitialPerson:entry.weightedCost,expectedEffectPerInitialPerson:entry.weightedEffect}];
-        output['Markov cohort - '+tag]=(branch.trace||[]).map(row=>({...base,cycle:row.cycle,yearsSinceEntry:row.time,analysisYear:entry.startTime+row.time,conditionalAlive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['conditionalState.'+id,value],['expectedCount.'+id,value*entry.probability*Number(project.settings.cohort)]]))}));
+        output['Markov cohort - '+tag]=(branch.trace||[]).map(row=>({...base,cycle:row.cycle,yearsSinceEntry:row.time,analysisYear:entry.startTime+row.time,conditionalAlive:row.alive,...Object.fromEntries(Object.entries(row.states).flatMap(([id,value])=>[['conditionalState.'+id,value],['expectedCount.'+id,value*base.expectedEntrants]])),currency:currency(model),...cycleEconomics(branch,row.cycle,base.expectedEntrants)}));
         const dc=Math.pow(1+Number(project.settings.discountCost),-entry.startTime),de=Math.pow(1+Number(project.settings.discountEffect),-entry.startTime);
         output['Markov rewards - '+tag]=(branch.rewards||[]).map(row=>({...base,...flattenRow(row),yearsSinceEntry:row.time,analysisYear:entry.startTime+row.time,expectedCostPerInitialPerson:row.cost*dc*entry.probability,expectedEffectPerInitialPerson:row.effect*de*entry.probability,expectedCumulativeMarkovCost:row.cumulativeCost*dc*entry.probability,expectedCumulativeMarkovEffect:row.cumulativeEffect*de*entry.probability}));
       });
@@ -2720,9 +2741,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     let html=messages(result);
     const panels=[],inspectors=[];
     const directCohorts=project.type==='markov' || project.strategies.every(strategy=>strategy.tree?.type==='markov');
-    const patients=options.student || directCohorts ? patientSeries(project,results) : [];
+    const patients=patientSeries(project,results);
     const detailedViews=!options.student;
-    if(patients.length)panels.push({label:'Patient counts',html:patientPanel(patients)});
+    if(patients.length)panels.push({label:'Patients, costs and utilities',html:patientPanel(patients)});
     const comparator=results.find(r=>r.id===result.comparatorId)||results[0],currentWTP=result.settings?.wtp??project.settings.wtp;
     const settings = result.settings || project.settings;
     const timeframe = project.type==='markov' ? num(settings.cycles*settings.cycleLength,4)+'-year horizon' : 'Rewards at their specified payoff years';
@@ -2766,7 +2787,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if(result.frontier?.points?.length)html+=table('Efficient frontier',result.frontier.points,[{key:'name',label:'Strategy'},{key:'cost',label:`Cost (${cur})`,format:v=>num(v,2)},{key:'effect',label:unit,format:v=>num(v,4)},{key:'incrementalICER',label:`Sequential ICER (${cur}/${outcomeUnit(project)})`,format:v=>num(v,2)}],{open:results.length>2,note:'Strategies ordered by effectiveness after removing strong and extended dominance. Each sequential ICER compares with the previous strategy on this frontier; it can differ from the comparator-based ICER above.'});
     html+='<div class="chart-grid">'+ceaPlot(project,result)+nmbPlot(project,result)+'</div>';}
     const economics={economic:true,label:results.length>1?'Economic comparison':'Expected outcomes',html};
-    if (options.economicFirst) panels.unshift(economics);
+    if (options.economicFirst || (detailedViews && !directCohorts)) panels.unshift(economics);
     else panels.push(economics);
     if (options.student && project.type==='tree') panels.unshift({label:'Pathways',html:studentTree(project,{result})+(directCohorts?'':studentPathways(project,results))});
     html='';
@@ -3970,12 +3991,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 (function (global) {
   'use strict';
   global.ModelLabLegal = Object.freeze({
-  "version": "0.13.2",
+  "version": "0.13.3",
   "creator": "Anderson E. Stanciole",
   "year": 2026,
   "appName": "Health Economics ModelLab",
-  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.13.2) [Computer software].",
-  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.13.2), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
+  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.13.3) [Computer software].",
+  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.13.3), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
   "purpose": "Developed by Anderson E. Stanciole for academic teaching and student projects in health economics. Students and other users are encouraged to continue using, adapting and sharing ModelLab beyond the course.",
   "permissions": "You may use, modify and share the tool for academic, research, professional and commercial purposes under the licences below. Its educational purpose does not limit these permissions.",
   "disclaimer": [
@@ -4188,7 +4209,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (threshold === 0) compare.push(['Zero threshold','At zero willingness to pay, cost alone determines the NMB ranking.']);
     }
     if (result.unequalFollowUp) compare.push(['Review follow-up','Cohort branches end at different times. See the entry and end years on the Branches sheet.']);
-    if (cs.length) compare.push(['Follow a cohort','Branches gives expected entrants. Cohort by cycle gives state membership. Cycle rewards starts at cycle 0 with the one-off initial cost.']);
+    if (cs.length) compare.push(['Follow a cohort','Cohort by cycle gives patient counts by state. Cycle rewards gives costs, mean utility and QALYs for each interval, with the one-off entry cost in cycle 0.']);
     if (project.type === 'tree') compare.push(['Check a strategy total','Within each strategy, sum the weighted contributions in Pathway contributions. The joint probabilities of its evaluated paths sum to one.']);
     if (cs.some(c=>c.nodeId)) compare.push(['Reconcile the combined model','Branch reconciliation separates weighted Markov contributions from tree rewards and shows their total.']);
     if (options.owsa?.valid || options.psa?.valid) compare.push(['Inspect uncertainty','Sensitivity settings gives the comparison, threshold and run settings for the completed analyses.']);
@@ -4207,13 +4228,37 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }else rowsTable(w,'Cohort totals','Standalone cohort totals',result.results.map(r=>({'Cohort ID':r.id,Cohort:r.name,['Cost ('+currency+')']:r.cost,[label]:r.effect})),'Expected discounted totals per starting person. A second strategy is required for incremental cost-effectiveness.');
     const branches=[],cohort=[],rewards=[],details=[];let rows=0;for(const c of cs){const m=c.model,r=c.result,p=Number(c.probability),start=Number(c.startTime),dc=Math.pow(1+Number(project.settings.discountCost),-start),de=Math.pow(1+Number(project.settings.discountEffect),-start),cohortSize=Number(project.settings.cohort)*p,base={'Strategy ID':c.strategyId,Strategy:c.strategyName,'Markov node ID':c.nodeId,'Markov node':c.nodeName||'Standalone cohort','Reach probability':p,'Entry year':start};branches.push({...base,'End year':start+m.settings.cycles*m.settings.cycleLength,Cycles:m.settings.cycles,'Years per cycle':m.settings.cycleLength,'Reward timing':m.settings.timing,'Entrants from original cohort':cohortSize,['Conditional cost ('+currency+', entry PV)']:r.cost,['Conditional '+label+' (entry PV)']:r.effect,['Weighted Markov cost ('+currency+', time-0 PV)']:p*r.cost*dc,['Weighted Markov '+label+' (time-0 PV)']:p*r.effect*de});
       for(const t of r.trace||[]){for(const s of m.states||[]){cohort.push({...base,Cycle:t.cycle,'Years since entry':t.time,'Calendar year':start+t.time,'State ID':s.id,State:s.name,'State proportion among entrants':t.states[s.id],'State proportion of original cohort':p*t.states[s.id],'State count in original cohort':cohortSize*t.states[s.id],'Alive proportion among entrants':t.alive});if(++rows>500000)throw new Error('The detailed results exceed 500,000 Excel rows. Export a smaller model or horizon.');}}
-      const initial={cycle:0,time:0,cost:r.initialCost||0,effect:0,cumulativeCost:r.initialCost||0,cumulativeEffect:0,lifeYears:0,qalys:0,careCost:0,strategyCost:0,transitionCost:0,undiscountedCost:r.initialCost||0,undiscountedLifeYears:0,undiscountedQalys:0};for(const t of [initial,...(r.rewards||[])])rewards.push({...base,Cycle:t.cycle,'Years since entry':t.time,'Calendar year':start+t.time,['Cost per entrant ('+currency+', entry PV)']:t.cost,[label+' per entrant (entry PV)']:t.effect,['Cumulative cost per entrant ('+currency+', entry PV)']:t.cumulativeCost,['Cumulative '+label+' per entrant (entry PV)']:t.cumulativeEffect,['Weighted cycle cost ('+currency+', time-0 PV)']:p*t.cost*dc,['Weighted cycle '+label+' (time-0 PV)']:p*t.effect*de,['Weighted cumulative cost ('+currency+', time-0 PV)']:p*t.cumulativeCost*dc,['Weighted cumulative '+label+' (time-0 PV)']:p*t.cumulativeEffect*de,'Care cost per entrant (entry PV)':t.careCost,'Technology cost per entrant (entry PV)':t.strategyCost,'Event cost per entrant (entry PV)':t.transitionCost,'Undiscounted cost per entrant':t.undiscountedCost,'Undiscounted life-years per entrant':t.undiscountedLifeYears,'Undiscounted QALYs per entrant':t.undiscountedQalys});
+      const initial = {cycle:0, time:0, cost:r.initialCost || 0, effect:0, cumulativeCost:r.initialCost || 0,
+        cumulativeEffect:0, lifeYears:0, qalys:0, careCost:0, strategyCost:0, transitionCost:0,
+        undiscountedCost:r.initialCost || 0, undiscountedLifeYears:0, undiscountedQalys:0};
+      for (const t of [initial, ...(r.rewards || [])]) {
+        rewards.push({...base, Cycle:t.cycle, 'Years since entry':t.time, 'Calendar year':start+t.time,
+          ['Cost per entrant ('+currency+', entry PV)']:t.cost, [label+' per entrant (entry PV)']:t.effect,
+          ['Cumulative cost per entrant ('+currency+', entry PV)']:t.cumulativeCost,
+          ['Cumulative '+label+' per entrant (entry PV)']:t.cumulativeEffect,
+          ['Weighted cycle cost ('+currency+', time-0 PV)']:p*t.cost*dc,
+          ['Weighted cycle '+label+' (time-0 PV)']:p*t.effect*de,
+          ['Weighted cumulative cost ('+currency+', time-0 PV)']:p*t.cumulativeCost*dc,
+          ['Weighted cumulative '+label+' (time-0 PV)']:p*t.cumulativeEffect*de,
+          'Care cost per entrant (entry PV)':t.careCost, 'Technology cost per entrant (entry PV)':t.strategyCost,
+          'Event cost per entrant (entry PV)':t.transitionCost, 'Undiscounted cost per entrant':t.undiscountedCost,
+          'Undiscounted life-years per entrant':t.undiscountedLifeYears, 'Undiscounted QALYs per entrant':t.undiscountedQalys,
+          'Patients alive at cycle boundary':cohortSize*r.trace[t.cycle].alive,
+          'Mean utility per entrant':t.cycle === 0 ? null : t.undiscountedQalys/m.settings.cycleLength,
+          'QALYs per entrant (entry PV)':t.qalys,
+          ['Cohort cost ('+currency+', entry PV)']:cohortSize*t.cost,
+          'Cohort QALYs (entry PV)':cohortSize*t.qalys});
+      }
       for (const t of r.stateDetails || []) details.push({...base, Cycle:t.cycle, 'State ID':t.state, State:t.name,
         'Start proportion':t.start, 'End proportion':t.end, 'Reward occupancy proportion':t.occupancy,
         ['Discounted care cost ('+currency+')']:t.careCost, ['Discounted technology cost ('+currency+')']:t.strategyCost,
         'Discounted life-years':t.lifeYears,'Discounted QALYs':t.qalys});
     }
-    rowsTable(w,'Branches','Markov cohort contexts',branches,'Each row is a standalone cohort or an embedded Markov node. Weighted totals include only the Markov contribution.');rowsTable(w,'Cohort by cycle','Cohort state probabilities and counts',cohort,'Includes cycle zero and all cycle boundaries. Conditional state proportions sum to 1 within each branch; weighted proportions sum to its reach probability.');rowsTable(w,'Cycle rewards','Costs and outcomes in every cycle',rewards,'Includes cycle-zero initial costs. PV = present value. Conditional values are per entrant at entry; weighted values are per original person at overall time zero.');rowsTable(w,'State rewards','State occupancy and rewards',details,'start/end/occupancy are conditional proportions among entrants. Reward fields are conditional per entrant, discounted to Markov entry.');
+    rowsTable(w,'Branches','Markov cohort contexts',branches,'Each row is a standalone cohort or an embedded Markov node. Weighted totals include only the Markov contribution.');
+    rowsTable(w,'Cohort by cycle','Cohort state probabilities and counts',cohort,'Includes cycle zero and all cycle boundaries. Conditional state proportions sum to 1 within each branch; weighted proportions sum to its reach probability.');
+    rowsTable(w,'Cycle rewards','Costs and outcomes in every cycle',rewards,
+      'Cycle 0 records the one-off cost per entrant. Mean utility includes all entrants, with zero utility after death. Cohort costs and QALYs use the expected number entering the branch. Entry PV discounts to cohort entry. Weighted values are per original person at model start.');
+    rowsTable(w,'State rewards','State occupancy and rewards',details,'start/end/occupancy are conditional proportions among entrants. Reward fields are conditional per entrant, discounted to Markov entry.');
     if (cs.some(c => c.nodeId)) {
       const rows = result.results.map(r => {
         const branches = r.embeddedMarkov || [];
@@ -5416,9 +5461,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           '<p class="help">Changing the number or length of cycles sets the duration for every strategy.</p>' : '')+
         '<div class="simple-markov-settings">'+
         countField('Number of cycles','cycles',model.settings?.cycles ?? 20)+countField('Cycle length (years)','cycleLength',dt)+
-        '<label>One-off cohort cost ('+esc(currency)+')'+newField(arm.initialCost ?? 0,'initialCost','One-off cohort cost',{cycle:0})+'</label>'+
+        '<label>One-off entry cost per patient ('+esc(currency)+')'+newField(arm.initialCost ?? 0,'initialCost','One-off entry cost per patient ('+currency+')',{cycle:0})+'</label>'+
         '<label>Treatment cost per cycle while alive ('+esc(currency)+')'+newField(arm.cycleCost ?? 0,'cycleCost','Treatment cost per cycle while alive',{scale:dt})+
-        '</label></div><p role="status" data-sm-feedback></p></section>';
+        '</label></div><p class="help">'+(project.type==='tree' ?
+          'The entry cost is charged once to each patient who reaches this cohort on the selected branch.' :
+          'The entry cost is charged once to each patient at the start of the model.')+
+        '</p><p role="status" data-sm-feedback></p></section>';
       if (target === host) drawDiagram();
     }
 

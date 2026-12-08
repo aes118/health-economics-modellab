@@ -1,6 +1,6 @@
 MODELLAB SOURCE PACKAGE
 
-Release 0.13.2 | 8 December 2026 | Anderson E. Stanciole
+Release 0.13.3 | 8 December 2026 | Anderson E. Stanciole
 
 Run qa/rollback_13.cjs against the assembled HTML for diagram selection,
 full-path payoffs, threshold reversals, ties and Markov representation equivalence.

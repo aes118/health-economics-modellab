@@ -134,14 +134,68 @@ async function main() {
     await page.getByRole('tab',{name:'Economic comparison',exact:true}).click();
     const labels=await page.locator('.chart-card').filter({has:page.getByRole('heading',{name:'Cost-effectiveness comparison',exact:true})}).locator('svg text').evaluateAll(els=>els.filter(e=>e.getAttribute('text-anchor')==='middle'&&e.getAttribute('fill')==='#597080').map(e=>e.textContent));
     assert.ok(labels.length>=3);assert.equal(new Set(labels).size,labels.length);
-    await page.getByRole('tab',{name:'Patient counts',exact:true}).click();
+    const cycleTab=page.getByRole('tab',{name:'Patients, costs and utilities',exact:true});
+    await cycleTab.click();
     const card=page.locator('.patient-chart-grid .chart-card').first(), caption=await card.locator('.chart-note').innerText();
     const svg=page.waitForEvent('download');await card.locator('[data-download-svg]').click();
     assert.ok((await fs.readFile(await(await svg).path(),'utf8')).includes(caption));
     await action('export-menu');const xlsx=page.waitForEvent('download');await action('export-file-results');await(await xlsx).path();
-    assert.equal(await page.locator('[role="tab"][aria-selected="true"]').innerText(),'Patient counts');
-    assert.deepEqual(errors,[]);
+    assert.equal(await cycleTab.getAttribute('aria-selected'),'true');
     console.log('PASS distinct chart ticks, SVG branch caption and result tab retention after Excel export');
+
+    await openExample('recovery_markov');
+    const entry=page.getByLabel(/One-off entry cost per patient/);
+    await edit(entry,'50');await nav('results');await cycleTab.click();
+    const table=page.locator('.patient-count-table').first();
+    const cells=async index=>(await table.locator('tbody tr').nth(index).locator('th,td').allTextContents())
+      .map(value=>value.trim().replace(/,/g,''));
+    const zero=await cells(0);
+    assert.deepEqual(zero.slice(2,5).map(Number),[1000,0,0]);
+    assert.match(zero[5],/^[—–-]$/);
+    assert.deepEqual(zero.slice(6).map(Number),[50,0,50000,0]);
+    assert.deepEqual((await cells(1)).slice(2).map(Number),[700,250,50,.68,750,.68,750000,680]);
+    assert.deepEqual((await cells(2)).slice(2).map(Number),[490,420,90,.6965,574,.6965,574000,696.5]);
+    const totals=(await result()).results[0];
+    assert.equal(totals.cost,50+750+574);
+    assert.ok(Math.abs(totals.qalys-(.68+.6965))<1e-10);
+    await action('export');
+    await page.locator('#export-table').selectOption({label:'Cohort - Follow-up care'});
+    const download=page.waitForEvent('download');await click('#download-csv');
+    const csv=(await fs.readFile(await(await download).path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','));
+    const metrics=['meanUtility','discountedCostPerEntrant','discountedQalysPerEntrant','discountedCohortCost','discountedCohortQalys'];
+    const near=(actual,expected,tolerance=1e-7)=>assert.ok(Math.abs(actual-expected)<=tolerance,actual+' differs from '+expected);
+    const data=metrics.map(key=>{const i=csv[0].indexOf(key);assert.ok(i>=0,key);return csv[2][i];});
+    [.68,750,.68,750000,680].forEach((value,i)=>near(Number(data[i]),value));
+    assert.equal(csv[1][csv[0].indexOf('meanUtility')],'');
+
+    await page.evaluate(()=>{
+      const m=ModelTemplates.get('procedure_follow_up');
+      Object.assign(m.settings,{cycleLength:.5,discountCost:.21,discountEffect:.44,outcome:'lifeYears',timing:'half'});
+      for(const s of m.strategies){
+        const n=s.tree.children.find(child=>child.type==='markov');
+        n.time='1';n.markovModel.strategies[0].initialCost='50';
+        Object.assign(n.markovModel.settings,m.settings);
+      }
+      ModelLab.setProject(m);
+    });
+    await nav('results');await cycleTab.click();
+    const branchZero=await cells(0),branchCycle=await cells(1);
+    assert.deepEqual(branchZero.slice(6).map(Number),[50,0,47500,0]);
+    assert.deepEqual(branchCycle.slice(2,5).map(Number),[665,237.5,47.5]);
+    const cost=437.5/1.1, qaly=.665*.5/1.2;
+    const expected=[.665,cost,qaly,950*cost,950*qaly];
+    branchCycle.slice(5).forEach((value,i)=>near(Number(value),expected[i],.005));
+    const exported=await page.evaluate(async()=>{
+      const model=ModelLab.getProject(), result=ModelLab.getResult(), tables=ModelCharts.tableRows(model,result);
+      const trace=Object.entries(tables).find(([name])=>name.startsWith('Markov cohort -'))[1];
+      const book=new ExcelJS.Workbook();await book.xlsx.load(await ModelExports.resultsWorkbook(model,result,{}));
+      const sheet=book.getWorksheet('Cycle rewards'), headers=sheet.getRow(4).values;
+      const cell=key=>sheet.getRow(6).getCell(headers.indexOf(key)).value;
+      return {csv:trace[1],excel:['Mean utility per entrant','Cost per entrant (USD, entry PV)','QALYs per entrant (entry PV)','Cohort cost (USD, entry PV)','Cohort QALYs (entry PV)'].map(cell)};
+    });
+    expected.forEach((value,i)=>{near(exported.excel[i],value);near(exported.csv[metrics[i]],value);});
+    assert.deepEqual(errors,[]);
+    console.log('PASS entry costs, patient counts, cycle costs, utility and QALYs in the user interface, CSV and Excel, including a delayed branch with half-year cycles and distinct discount rates');
   } finally {await browser.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
