@@ -1,0 +1,40 @@
+.ss-workspace {display:grid;gap:1rem}
+.ss-workspace h2,.ss-workspace h3,.ss-workspace h4,.ss-context {margin:0}
+.ss-workspace .card {min-width:0;margin:0}
+.ss-workspace .ss-errors p {margin:.2rem 0}
+.ss-context {color:var(--muted)}
+.ss-choices,.ss-picker,.ss-actions,.ss-tabs,.ss-row-actions,.ss-heading {display:flex;align-items:end;flex-wrap:wrap;gap:.6rem .9rem}
+.ss-choices label {min-width:min(14rem,100%);max-width:25rem}
+.ss-choices p {margin:0 0 .45rem;font-size:.85rem}
+.ss-tabs {gap:.35rem;border-bottom:1px solid var(--line)}
+.ss-tabs .btn {border:0;border-bottom:3px solid transparent;border-radius:.3rem .3rem 0 0;background:transparent;color:var(--muted)}
+.ss-tabs .btn.active {border-bottom-color:var(--teal-dark);color:var(--teal-dark);font-weight:700}
+.ss-picker,.ss-actions {margin:.8rem 0}
+.ss-name,.ss-picker label {width:min(100%,42rem)}
+.ss-workspace label>span {display:block;font-size:.85rem;font-weight:650;margin:0 0 .25rem}
+.ss-workspace :is(select,input) {width:100%;max-width:100%;min-height:2.3rem;padding:.3rem .5rem;border:1px solid var(--line);border-radius:.35rem;background:white;color:var(--ink)}
+.ss-heading {align-items:center;justify-content:space-between}
+.ss-table {width:100%;min-width:32rem;font-variant-numeric:tabular-nums}
+.ss-table caption {text-align:left;padding:.4rem 0;color:var(--navy);font-weight:650}
+.ss-table :is(th,td) {vertical-align:top}
+.ss-table th[scope=row] {text-align:left;font-weight:600}
+.ss-table input {width:7.5rem}
+.ss-table small,.ss-ranking small {display:block;margin-top:.15rem;font-size:.8rem;font-weight:400;color:var(--muted)}
+.ss-table ul {padding-left:1.05rem;margin:0}
+.ss-results .ss-table th[scope=col] {min-width:6.4rem}
+.ss-row-actions {gap:.3rem}
+.ss-ranking {padding:0;list-style:none}
+.ss-ranking li {display:grid;grid-template-columns:minmax(8rem,1.15fr) minmax(5rem,1fr) minmax(6rem,.6fr);gap:.85rem;align-items:center;border-top:1px solid var(--line);padding:.4rem 0}
+.ss-ranking li>span {text-align:right;font-variant-numeric:tabular-nums}
+.ss-scale {height:1.35rem;position:relative;background:#f0f4f4}
+.ss-scale i {position:absolute;top:20%;height:60%;min-width:1px;background:var(--teal-dark)}
+.ss-scale b {position:absolute;top:0;height:100%;width:2px;background:var(--navy)}
+@media(max-width:650px) {
+  .ss-choices label,.ss-picker label {max-width:100%}
+  .ss-ranking li {grid-template-columns:minmax(0,1fr) auto}
+  .ss-ranking li>div:first-child {grid-column:1/-1}
+}
+@media print {
+  .ss-workspace .ss-picker,.ss-tabs,.ss-workspace .ss-actions,.ss-workspace .ss-row-actions {display:none}
+  .ss-results .table-scroll {overflow:visible}
+}

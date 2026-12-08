@@ -2,9 +2,11 @@
 
 ModelLab is a free, offline teaching tool created by Anderson E. Stanciole. Students can build a decision tree, follow a cohort through health states, or attach a cohort to a branch of a decision tree.
 
-**[Download ModelLab](https://github.com/aes118/health-economics-modellab/raw/refs/heads/main/Health_Economics_ModelLab.html)** and open the HTML file in a desktop browser. The single file includes the application, examples, chart downloads and Excel and PowerPoint exports.
+**[Download this ModelLab preview](Health_Economics_ModelLab.html?raw=1)** and open the HTML file in a desktop browser. The single file includes the application, examples, chart downloads and Excel and PowerPoint exports.
 
-Current release: **0.13.4** · [Worked student guide](ModelLab_Student_Guide_v0_13.md) · [Changes and verification](ModelLab_Release_Notes_v0_13.md)
+Preview build: **0.14.0-preview.1** · [Worked student guide](ModelLab_Student_Guide_v0_13.md) · [Changes and verification](ModelLab_Release_Notes_v0_13.md)
+
+In the student editor, open **Sensitivity** beside **Results**. Vary one input across a range or save a named scenario with several changed assumptions. The comparison uses the current model as the base case. Saved scenarios travel with the model JSON.
 
 ### Start a class exercise
 

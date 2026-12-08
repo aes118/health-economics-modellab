@@ -919,6 +919,47 @@ select[data-scope="node"][data-field="type"] option[value="markov"]{color:var(--
 .roll-tree .pw-node[aria-pressed="true"] {border-color:#19758a;background:#e9f5f6}
 @media print {.roll-scroll {max-height:none;overflow:visible}.roll-tree .roll-card {width:8.5rem}.roll-tree li>ul {margin-left:.45rem;padding-left:.45rem}}
 
+.ss-workspace {display:grid;gap:1rem}
+.ss-workspace h2,.ss-workspace h3,.ss-workspace h4,.ss-context {margin:0}
+.ss-workspace .card {min-width:0;margin:0}
+.ss-workspace .ss-errors p {margin:.2rem 0}
+.ss-context {color:var(--muted)}
+.ss-choices,.ss-picker,.ss-actions,.ss-tabs,.ss-row-actions,.ss-heading {display:flex;align-items:end;flex-wrap:wrap;gap:.6rem .9rem}
+.ss-choices label {min-width:min(14rem,100%);max-width:25rem}
+.ss-choices p {margin:0 0 .45rem;font-size:.85rem}
+.ss-tabs {gap:.35rem;border-bottom:1px solid var(--line)}
+.ss-tabs .btn {border:0;border-bottom:3px solid transparent;border-radius:.3rem .3rem 0 0;background:transparent;color:var(--muted)}
+.ss-tabs .btn.active {border-bottom-color:var(--teal-dark);color:var(--teal-dark);font-weight:700}
+.ss-picker,.ss-actions {margin:.8rem 0}
+.ss-name,.ss-picker label {width:min(100%,42rem)}
+.ss-workspace label>span {display:block;font-size:.85rem;font-weight:650;margin:0 0 .25rem}
+.ss-workspace :is(select,input) {width:100%;max-width:100%;min-height:2.3rem;padding:.3rem .5rem;border:1px solid var(--line);border-radius:.35rem;background:white;color:var(--ink)}
+.ss-heading {align-items:center;justify-content:space-between}
+.ss-table {width:100%;min-width:32rem;font-variant-numeric:tabular-nums}
+.ss-table caption {text-align:left;padding:.4rem 0;color:var(--navy);font-weight:650}
+.ss-table :is(th,td) {vertical-align:top}
+.ss-table th[scope=row] {text-align:left;font-weight:600}
+.ss-table input {width:7.5rem}
+.ss-table small,.ss-ranking small {display:block;margin-top:.15rem;font-size:.8rem;font-weight:400;color:var(--muted)}
+.ss-table ul {padding-left:1.05rem;margin:0}
+.ss-results .ss-table th[scope=col] {min-width:6.4rem}
+.ss-row-actions {gap:.3rem}
+.ss-ranking {padding:0;list-style:none}
+.ss-ranking li {display:grid;grid-template-columns:minmax(8rem,1.15fr) minmax(5rem,1fr) minmax(6rem,.6fr);gap:.85rem;align-items:center;border-top:1px solid var(--line);padding:.4rem 0}
+.ss-ranking li>span {text-align:right;font-variant-numeric:tabular-nums}
+.ss-scale {height:1.35rem;position:relative;background:#f0f4f4}
+.ss-scale i {position:absolute;top:20%;height:60%;min-width:1px;background:var(--teal-dark)}
+.ss-scale b {position:absolute;top:0;height:100%;width:2px;background:var(--navy)}
+@media(max-width:650px) {
+  .ss-choices label,.ss-picker label {max-width:100%}
+  .ss-ranking li {grid-template-columns:minmax(0,1fr) auto}
+  .ss-ranking li>div:first-child {grid-column:1/-1}
+}
+@media print {
+  .ss-workspace .ss-picker,.ss-tabs,.ss-workspace .ss-actions,.ss-workspace .ss-row-actions {display:none}
+  .ss-results .table-scroll {overflow:visible}
+}
+
 </style>
 </head>
 <body>
@@ -3991,12 +4032,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 (function (global) {
   'use strict';
   global.ModelLabLegal = Object.freeze({
-  "version": "0.13.4",
+  "version": "0.14.0-preview.1",
   "creator": "Anderson E. Stanciole",
   "year": 2026,
   "appName": "Health Economics ModelLab",
-  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.13.4) [Computer software].",
-  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.13.4), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
+  "citation": "Stanciole, A. E. (2026). Health Economics ModelLab (Version 0.14.0-preview.1) [Computer software].",
+  "acknowledgement": "This analysis was developed using Health Economics ModelLab (version 0.14.0-preview.1), created by Anderson E. Stanciole. The model assumptions, data, analyses and conclusions are the responsibility of the authors.",
   "purpose": "Developed by Anderson E. Stanciole for academic teaching and student projects in health economics. Students and other users are encouraged to continue using, adapting and sharing ModelLab beyond the course.",
   "permissions": "You may use, modify and share the tool for academic, research, professional and commercial purposes under the licences below. Its educational purpose does not limit these permissions.",
   "disclaimer": [
@@ -5913,6 +5954,639 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 })(typeof window === 'undefined' ? globalThis : window);
 
 </script>
+<!-- sensitivity-inputs.js -->
+<script>
+/* Student sensitivity inputs use the same units as the model editor. */
+(function (global) {
+  'use strict';
+
+  const own = (object, key) => Object.prototype.hasOwnProperty.call(object || {}, key);
+  const literal = value => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(String(value ?? '').trim()) && Number.isFinite(Number(value));
+  const auto = value => String(value).trim().toLowerCase() === 'auto';
+  const keyOf = parts => JSON.stringify(parts);
+  const percent = {unit:'%', scale:100, min:0, max:100};
+  const years = {unit:'years', min:0};
+  const cycles = {unit:'cycles', min:1, max:2000, integer:true};
+
+  function registry(project) {
+    const fields = new Map();
+    const rows = [];
+    const locals = [];
+    const params = new Map((project.parameters || []).map(p => [p.name,{p, direct:[], references:new Set()}]));
+    const settings = project.settings || {};
+    const currency = settings.currency || 'currency units';
+    const cash = {unit:currency};
+    const outcome = {unit:global.ModelEngine.outcomeUnit(project)};
+
+    function source(parts, group, label, read, write, spec = {}) {
+      return {key:keyOf(parts), group, label, read, write, unit:'', scale:1, note:'', ...spec};
+    }
+    function property(parts, group, label, owner, name, spec) {
+      return source([...parts,name], group, label, () => owner[name], value => { owner[name]=value; }, spec);
+    }
+    function add(field) {
+      const raw = field.read();
+      if (literal(raw)) {
+        field.base = Number((Number(raw)*field.scale).toPrecision(15));
+        if (Number.isFinite(field.base)) fields.set(field.key,field);
+      } else if (typeof raw === 'string' && !auto(raw)) {
+        const direct = params.get(raw.trim());
+        if (direct) direct.direct.push(field);
+        for (const name of raw.match(/[a-z_][a-z_0-9]*/gi) || []) {
+          params.get(name)?.references.add(field.group+' / '+field.label);
+        }
+      }
+      return field;
+    }
+    function addProperty(parts, group, label, owner, name, spec) {
+      return add(property(parts,group,label,owner,name,spec));
+    }
+
+    // Bind changes to the same derived remainder used by the editor. An
+    // all-explicit multi-way split without a designated balance is validated,
+    // never silently divided proportionally among the other destinations.
+    function probabilityRow(members, label, diagonal = null, initial = false) {
+      if (members.length < 2) return;
+      const remainder = members.find(m => auto(m.read()));
+      for (const m of members) {
+        if (auto(m.read())) continue;
+        const other = members.length === 2 ? members.find(f => f !== m) : null;
+        const balance = remainder || (other && literal(other.read()) ? other :
+          diagonal && diagonal !== m && literal(diagonal.read()) ? diagonal : null);
+        m.note = balance ? balance.label+' takes the remaining share.' :
+          'This row must total 100%. Preserve its linked formulas or change the other shares in the same scenario.';
+        add(m);
+      }
+      rows.push({members, label, diagonal, initial, remainder});
+    }
+
+    for (const [name,label] of [['discountCost','Annual cost discount'],['discountEffect','Annual outcome discount']]) {
+      addProperty(['settings'],'Model settings',label+' (%)',settings,name,{unit:'%',scale:100,min:0});
+    }
+    const sharedClock = global.ModelEngine.sharedCohortClock(project);
+    if (sharedClock) {
+      const first = project.strategies[0].tree.markovModel.settings;
+      add(source(['settings','shared-cycles'],'Model settings','Number of cycles (all cohorts)',
+        () => first.cycles, value => global.ModelEngine.setCohortClock(project,{cycles:value}),cycles));
+    }
+
+    function cohort(model, prefix, group) {
+      if (!model?.states || !model?.settings || !model.strategies) return;
+      if (model !== project) locals.push(...(model.parameters || []));
+      const states = model.states;
+      const duration = Number(model.settings.cycleLength ?? 1);
+      if (!sharedClock) addProperty(prefix,group,'Number of cycles',model.settings,'cycles',cycles);
+      probabilityRow(states.map(s => property([...prefix,'state',s.id],group,s.name+' starting share (%)',s,'initial',percent)),
+        group+' / starting shares',null,true);
+      for (const arm of model.strategies) {
+        const armKey = [...prefix,'arm',arm.id];
+        const armGroup = model === project ? arm.name : group;
+        addProperty(armKey,armGroup,'One-off entry cost per patient',arm,'initialCost',cash);
+        const cycleCost = {unit:currency+' per cycle',scale:duration};
+        addProperty(armKey,armGroup,'Treatment cost per cycle while alive',arm,'cycleCost',cycleCost);
+        for (const state of states) {
+          if (!state.death) {
+            for (const [field,overrides,spec,label] of [
+              ['cost','stateCosts',cycleCost,'cost per cycle'],['utility','stateUtilities',{unit:'utility'},'utility']
+            ]) {
+              add(source([...armKey,'state',state.id,field],armGroup,state.name+' '+label,
+                () => own(arm[overrides],state.id) ? arm[overrides][state.id] : state[field],
+                value => {
+                  if (model.strategies.length > 1 || own(arm[overrides],state.id)) {
+                    (arm[overrides] ||= {})[state.id] = value;
+                  } else state[field] = value;
+                },spec));
+            }
+            const members = states.map(to => source([...armKey,'transition',state.id,to.id],armGroup,
+              state.name+' to '+to.name+' (%)',() => {
+                const row = arm.transitions?.[state.id] || {};
+                return own(row,to.id) ? row[to.id] : state.id===to.id ? 'auto' : '0';
+              }, value => { ((arm.transitions ||= {})[state.id] ||= {})[to.id]=value; },percent));
+            probabilityRow(members,armGroup+' / transitions from '+state.name,members[states.indexOf(state)]);
+          }
+          for (const to of states) {
+            const costs = arm.transitionCosts?.[state.id];
+            if (own(costs,to.id)) addProperty([...armKey,'transitionCost',state.id],armGroup,
+              state.name+' to '+to.name+' event cost',costs,to.id,cash);
+          }
+        }
+      }
+    }
+
+    function tree(arm, n, ancestry) {
+      if (!n) return;
+      const parts=['tree',arm.id,n.id];
+      const group=[...ancestry,n.name].join(' / ');
+      const terminal=n.type==='terminal';
+      // Intermediate zero payoffs are hidden in the student editor and typically
+      // number in the hundreds in large trees.
+      if (terminal || !literal(n.cost) || Number(n.cost)!==0)
+        addProperty(parts,group,terminal?'Cost':'Cost at entry',n,'cost',cash);
+      if (terminal && n.payoffMode==='utility') {
+        if (settings.outcome!=='lifeYears') addProperty(parts,group,'Utility',n,'utility',{unit:'utility'});
+        addProperty(parts,group,'Years of survival',n,'years',years);
+      } else if (terminal || !literal(n.effect) || Number(n.effect)!==0) {
+        addProperty(parts,group,terminal?global.ModelEngine.outcomeLabel(project):'Outcome at entry',n,'effect',outcome);
+      }
+      if (n.time && (!literal(n.time) || Number(n.time)!==0))
+        addProperty(parts,group,n.type==='markov'?'Cohort entry year':'Payoff year',n,'time',years);
+      const children=n.children || [];
+      if (n.type==='chance') {
+        probabilityRow(children.map(c => property(['tree',arm.id,c.id],group,c.name+' probability (%)',c,'prob',percent)),
+          group+' / branch probabilities');
+      }
+      if (n.type==='markov') cohort(n.markovModel,['cohort',arm.id,n.id],group);
+      for (const child of children) tree(arm,child,[...ancestry,n.name]);
+    }
+    if (project.type==='markov') cohort(project,['cohort'],'Cohort settings');
+    else for (const arm of project.strategies || []) {
+      addProperty(['strategy',arm.id],arm.name,'Initial strategy cost',arm,'initialCost',cash);
+      tree(arm,arm.tree,[arm.name]);
+    }
+
+    for (const {p,direct,references} of params.values()) {
+      if (!literal(p.value)) continue;
+      const first=direct[0];
+      // A shared parameter used in different units is edited in native units.
+      const uniform=first && direct.every(d=>d.unit===first.unit && d.scale===first.scale);
+      const spec=uniform ? {unit:first.unit,scale:first.scale,min:first.min,max:first.max} : {unit:'model units',scale:1};
+      const where=Array.from(references);
+      const note=where.length ? 'Shared parameter '+p.name+'. Used at '+where.slice(0,3).join('; ')+
+        (where.length>3?' and '+(where.length-3)+' more locations.':'.') : 'Named parameter '+p.name+'.';
+      const notes=[...new Set(direct.map(d=>d.note).filter(Boolean))];
+      const key=['parameter',p.name,spec.unit,spec.scale];
+      const field=source(key,'Named parameters',first ? first.label+' ('+p.name+')' : p.name,
+        ()=>p.value, value=>{
+          // Some supported imported cohorts duplicate the parent's parameter definitions.
+          for (const local of locals) if (local.name===p.name && local.value===p.value) local.value=value;
+          p.value=value;
+        },{...spec,note:[note,...notes.slice(0,2)].join(' ')});
+      field.parameter=p.name;
+      if (literal(p.low) && literal(p.high) && Number(p.low)<Number(p.high)) {
+        field.low=Number((Number(p.low)*spec.scale).toPrecision(15));
+        field.high=Number((Number(p.high)*spec.scale).toPrecision(15));
+      }
+      add(field);
+    }
+    return {fields,rows};
+  }
+
+  function catalog(project) {
+    return Array.from(registry(project).fields.values(), field => {
+      const {read, write, scale, parameter, ...info}=field;
+      return info;
+    });
+  }
+
+  function apply(project, overrides) {
+    const copy=JSON.parse(JSON.stringify(project));
+    const {fields,rows}=registry(copy);
+    const changed=new Set(), parameters=new Set();
+    for (const edit of overrides) {
+      const field=fields.get(edit.key);
+      if (!field) throw Error('This input is no longer available in this model. Choose it again.');
+      if (changed.has(field.key)) throw Error(field.label+' is entered more than once.');
+      const value=Number(edit.value);
+      if (!literal(edit.value) || value<field.min || value>field.max || (field.integer && !Number.isInteger(value)))
+        throw Error('Check '+field.group+' / '+field.label+' and its permitted range.');
+      field.write(value/field.scale);
+      changed.add(field.key);
+      if (field.parameter) parameters.add(field.parameter);
+    }
+    for (const {members,label,diagonal,initial,remainder} of rows) {
+      const touched=members.filter(m=>changed.has(m.key) ||
+        (String(m.read()).match(/[a-z_][a-z_0-9]*/gi)||[]).some(token=>parameters.has(token)));
+      if (!touched.length) continue;
+      if (!remainder) {
+        const other=members.length===2 && touched.length===1 ? members.find(m=>m!==touched[0]) : null;
+        const balance=other || diagonal;
+        if (balance && !touched.includes(balance) && literal(balance.read())) {
+          if (initial) balance.write('1 - ('+touched[0].read()+')');
+          else balance.write('auto');
+        }
+      }
+      const values=members.map(m=>m.read());
+      if (values.every(v=>literal(v)||auto(v))) {
+        const total=values.reduce((sum,v)=>sum+(auto(v)?0:Number(v)),0);
+        if (total>1+1e-8 || (!values.some(auto) && Math.abs(total-1)>1e-8))
+          throw Error(label+' must total 100%. Adjust the other shares or choose a remainder in Build model.');
+      }
+    }
+    return copy;
+  }
+
+  global.ModelSensitivityInputs={catalog,apply};
+})(typeof window==='undefined' ? globalThis : window);
+
+</script>
+<!-- sensitivity-analysis.js -->
+<script>
+/* Classroom one-way analyses and named comparisons use the same model runner as Results. */
+(function (global) {
+  'use strict';
+
+  function number(value, label) {
+    if ((typeof value !== 'number' && typeof value !== 'string') ||
+        String(value).trim() === '' || !Number.isFinite(Number(value))) {
+      throw new Error('Enter a number for ' + label + '.');
+    }
+    return Number(value);
+  }
+
+  function summarize(run, targetId, comparatorId) {
+    const strategies = run.results.map(({id, name, cost, effect}) => ({id, name, cost, effect}));
+    const target = strategies.find(arm => arm.id === targetId);
+    const comparator = strategies.find(arm => arm.id === comparatorId);
+    const deltaCost = comparator ? target.cost - comparator.cost : null;
+    const deltaEffect = comparator ? target.effect - comparator.effect : null;
+    const wtp = run.settings.wtp;
+    const inmb = comparator && wtp > 0 ? wtp * deltaEffect - deltaCost : null;
+    return {strategies, targetId, comparatorId, cost:target.cost, effect:target.effect,
+      deltaCost, deltaEffect, inmb, wtp};
+  }
+
+  function start(project, options) {
+    const run = global.ModelEngine.run(project);
+    if (!run.valid) throw new Error('Base case: ' + run.errors.join(' '));
+    const arms = run.results;
+    const comparatorId = arms.length > 1 ? (options.comparatorId ?? arms[0].id) : null;
+    const targetId = arms.length === 1 ? arms[0].id :
+      (options.targetId ?? arms.find(arm => arm.id !== comparatorId)?.id);
+    if (!arms.some(arm => arm.id === targetId) ||
+        (arms.length > 1 && (!arms.some(arm => arm.id === comparatorId) || comparatorId === targetId))) {
+      throw new Error('Choose two different strategies from the current model for this comparison.');
+    }
+    const fields = new Map(global.ModelSensitivityInputs.catalog(project).map(field => [field.key, field]));
+    return {project, fields, targetId, comparatorId, base:summarize(run, targetId, comparatorId),
+      warnings:run.warnings};
+  }
+
+  function input(fields, spec) {
+    const field = fields.get(spec?.key);
+    if (!field) {
+      throw new Error('“' + (spec?.label || 'Saved input') +
+        '” is no longer an editable input in this model. Select a current input.');
+    }
+    if (spec.unit != null && spec.unit !== field.unit) {
+      throw new Error('The units for ' + field.label + ' have changed. Re-enter its values in the current units.');
+    }
+    return field;
+  }
+
+  function evaluate(context, changes) {
+    const updated = global.ModelSensitivityInputs.apply(context.project, changes);
+    const run = global.ModelEngine.run(updated);
+    if (!run.valid) throw new Error(run.errors.join(' '));
+    return {result:summarize(run, context.targetId, context.comparatorId), warnings:run.warnings};
+  }
+
+  function grid(low, high, field) {
+    const values = new Set([low, high]);
+    if (field.base >= low && field.base <= high) values.add(field.base);
+    for (let i = 1; i < 20; i++) {
+      const value = low * (1 - i / 20) + high * (i / 20);
+      values.add(field.integer ? Math.round(value) : Number(value.toPrecision(15)));
+    }
+    return [...values].filter(value => value >= low && value <= high).sort((a, b) => a - b);
+  }
+
+  function oneWay(project, ranges, options = {}) {
+    const warnings = new Set();
+    try {
+      const ctx = start(project, options);
+      ctx.warnings.forEach(message => warnings.add(message));
+      const metric = options.metric ?? (ctx.comparatorId === null ? 'cost' : 'deltaCost');
+      if (!['cost','effect','deltaCost','deltaEffect','inmb'].includes(metric) || ctx.base[metric] === null) {
+        throw new Error('Choose an available measure for this model and willingness to pay.');
+      }
+      if (!Array.isArray(ranges) || !ranges.length) throw new Error('Add an input and its low and high values.');
+      const seen = new Set();
+      const rows = ranges.map(range => {
+        const field = input(ctx.fields, range);
+        if (seen.has(field.key)) throw new Error(field.label + ' is listed twice. Enter one range per input.');
+        seen.add(field.key);
+        const low = number(range.low, field.label + ' lower bound');
+        const high = number(range.high, field.label + ' upper bound');
+        if (low >= high) throw new Error(field.label + ': the low value must be less than the high value.');
+        if (field.integer && (!Number.isInteger(low) || !Number.isInteger(high))) {
+          throw new Error(field.label + ': use whole numbers for both ends of the range.');
+        }
+        if (field.base < low || field.base > high) warnings.add(field.label + ': the base value is outside the tested range.');
+        const samples = grid(low, high, field).map(value => {
+          if (value === field.base) return {value, result:ctx.base};
+          try {
+            const run = evaluate(ctx, [{key:field.key, value}]);
+            run.warnings.forEach(message => warnings.add(message));
+            return {value, result:run.result};
+          } catch (error) {
+            throw new Error(field.label + ' at ' + value + (field.unit ? ' ' + field.unit : '') + ': ' + error.message);
+          }
+        });
+        const values = samples.map(sample => sample.result[metric]);
+        const min = Math.min(...values), max = Math.max(...values);
+        return {key:field.key, label:field.label, unit:field.unit, low, base:field.base, high,
+          lowResult:samples[0].result, highResult:samples[samples.length-1].result,
+          min, max, span:max-min, samples};
+      });
+      rows.sort((a, b) => b.span - a.span);
+      return {valid:true, errors:[], warnings:[...warnings], base:ctx.base, metric, rows};
+    } catch (error) {
+      return {valid:false, errors:[error.message], warnings:[...warnings], base:null, rows:[]};
+    }
+  }
+
+  function compareScenarios(project, scenarios, options = {}) {
+    try {
+      const ctx = start(project, options);
+      if (!Array.isArray(scenarios)) throw new Error('The saved scenario list cannot be read.');
+      const rows = scenarios.map(scenario => {
+        const id = scenario?.id, name = scenario?.name;
+        try {
+          if (!Array.isArray(scenario?.overrides) || !scenario.overrides.length) {
+            throw new Error('Add at least one changed input to this scenario.');
+          }
+          const seen = new Set();
+          const overrides = scenario.overrides.map(spec => {
+            const field = input(ctx.fields, spec);
+            if (seen.has(field.key)) throw new Error(field.label + ' is listed twice.');
+            seen.add(field.key);
+            return {key:field.key, label:field.label, unit:field.unit, group:field.group,
+              base:field.base, value:number(spec.value, field.label)};
+          });
+          const run = evaluate(ctx, overrides);
+          return {id, name, overrides, valid:true, errors:[], warnings:run.warnings, result:run.result};
+        } catch (error) {
+          return {id, name, overrides:Array.isArray(scenario?.overrides) ? scenario.overrides : [],
+            valid:false, errors:[error.message], warnings:[], result:null};
+        }
+      });
+      return {valid:true, errors:[], warnings:ctx.warnings, base:ctx.base, rows};
+    } catch (error) {
+      return {valid:false, errors:[error.message], warnings:[], base:null, rows:[]};
+    }
+  }
+
+  global.ModelSensitivityAnalysis = {oneWay, compareScenarios};
+})(typeof window === 'undefined' ? globalThis : window);
+
+</script>
+<!-- student-sensitivity.js -->
+<script>
+/* Student uncertainty workspace. All calculations use the current model as the base case. */
+(function studentSensitivity(global) {
+  'use strict';
+  const esc = value => global.SimpleFields.esc(value);
+  const num = value => typeof value === 'number' && Number.isFinite(value)
+    ? value.toLocaleString(undefined, {maximumSignificantDigits:7}) : '—';
+  const measure = (value, unit) => num(value) + (unit ? (unit==='%'?'':' ') + unit : '');
+  const title = item => [item.group,item.label].filter(Boolean).join(' › ');
+  const button = (action,label,style='',attrs='') => '<button type="button" class="btn '+style+'" data-ss-action="'+
+    action+'" '+attrs+'>'+esc(label)+'</button>';
+  const select = (key,label,choices) => '<label><span>'+esc(label)+'</span><select data-ss-field="'+key+'">'+choices+'</select></label>';
+  const option = (value,label,current) => '<option value="'+esc(value)+'"'+(value===current?' selected':'')+'>'+esc(label)+'</option>';
+  const table = (caption,headers,body) => '<div class="table-scroll"><table class="data-table ss-table"><caption>'+esc(caption)+
+    '</caption><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+  const errorsBox = messages => messages?.length ? '<div class="notice error ss-errors" role="alert" data-ss-error>'+
+    messages.map(m=>'<p>'+esc(m)+'</p>').join('')+'</div>' : '';
+  const warningNotes = messages => messages?.length ? '<details class="ss-notes"><summary>Model notes ('+messages.length+
+    ')</summary><ul>'+messages.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul></details>' : '';
+
+  function mount(host,project,options={}) {
+    const session=options.session || {};
+    const catalog=global.ModelSensitivityInputs.catalog(project);
+    const byKey=new Map(catalog.map(item=>[item.key,item]));
+    const analysis=global.ModelSensitivityAnalysis;
+    const arms=project.strategies, pair=arms.length>=2;
+    const currency=project.settings.currency;
+    const cost=currency?'Cost ('+currency+')':'Cost';
+    const outcome=global.ModelEngine.outcomeLabel(project);
+    const canValue=pair && Number(project.settings.wtp)>0;
+    let saved=Array.isArray(project.analysis?.studentScenarios)?project.analysis.studentScenarios:[];
+    let oneWay=null, comparison=null, errors=[], notice='';
+    session.mode ||= 'oneway';
+    session.ranges ||= [];
+    if (session.draft?.id && !session.draft.isNew && !saved.some(s=>s.id===session.draft.id)) session.draft=null;
+    if (!arms.some(a=>a.id===session.comparatorId)) session.comparatorId=arms.find(a=>a.id===options.comparatorId)?.id || arms[0]?.id;
+    if (!arms.some(a=>a.id===session.targetId) || (pair && session.targetId===session.comparatorId)) {
+      session.targetId=arms.find(a=>a.id===options.targetId && a.id!==session.comparatorId)?.id ||
+        arms.find(a=>a.id!==session.comparatorId)?.id || arms[0]?.id;
+    }
+    const metrics=pair?[['deltaCost','Difference in cost'],['deltaEffect','Difference in '+outcome],
+      ['cost','Selected strategy · '+cost],['effect','Selected strategy · '+outcome],
+      ...(canValue?[['inmb','Incremental net monetary benefit']]:[])]:[['cost',cost],['effect',outcome]];
+    if (!metrics.some(([key])=>key===session.metric)) session.metric=metrics[0][0];
+    const analysisOptions=()=>({targetId:session.targetId,comparatorId:pair?session.comparatorId:undefined,metric:session.metric});
+    const name=id=>arms.find(a=>a.id===id)?.name || '';
+    const scenarioMode=()=>session.mode==='scenarios';
+    const activeRows=()=>scenarioMode() ? session.draft?.overrides || [] : session.ranges;
+    const inputLabel=ref=>byKey.has(ref.key)?title(byKey.get(ref.key)):ref.label || 'Removed input';
+    function armControls() {
+      if (!pair) return '<p class="ss-context">'+esc(name(session.targetId))+' · Expected results per person entering the cohort</p>';
+      const selector=(key,label,current)=>select(key,label,arms.map(a=>option(a.id,a.name,current)).join(''));
+      return '<div class="ss-context ss-choices">'+selector('comparator','Comparator',session.comparatorId)+
+        selector('target','Strategy to compare',session.targetId)+
+        '<p>Differences are the chosen strategy minus its comparator, per person entering the model.</p></div>';
+    }
+    function inputPicker(rows) {
+      const used=new Set(rows.map(row=>row.key)), groups=new Map();
+      for(const item of catalog) {
+        if(used.has(item.key)) continue;
+        if(!groups.has(item.group)) groups.set(item.group,[]);
+        groups.get(item.group).push(item);
+      }
+      const choices=Array.from(groups,([group,items])=>'<optgroup label="'+esc(group)+'">'+items.map(i=>
+        option(i.key,i.label+(i.unit?' ('+i.unit+')':''),null)).join('')+'</optgroup>').join('');
+      return '<div class="ss-picker">'+select('add-input','Model input','<option value="">Choose an input…</option>'+choices)+
+        button('add-input','Add input','','disabled')+'</div>';
+    }
+    function numberInput(key,row,item) {
+      const label=(key==='low'?'Low':key==='high'?'High':'Scenario value')+(item.unit?' ('+item.unit+')':'')+' for '+title(item);
+      const bounds=['min','max'].filter(s=>Number.isFinite(item[s])).map(s=>' '+s+'="'+esc(item[s])+'"').join('');
+      return '<input type="number" step="'+(item.integer?'1':'any')+'"'+bounds+' data-ss-field="'+key+'" aria-label="'+esc(label)+
+        '" value="'+esc(row[key]??'')+'">';
+    }
+    function selectedInputs(rows,scenario) {
+      if(!rows.length) return '';
+      const body=rows.map(row=>{
+        const item=byKey.get(row.key);
+        const staleUnit=item && row.unit!=null && row.unit!==item.unit;
+        const label=item?'<b>'+esc(item.label)+'</b><small>'+esc(item.group)+'</small>':esc(inputLabel(row));
+        const note=!item?'This input is no longer available. Remove or replace it.':staleUnit?'The units have changed. Remove and re-add this input.':item.note;
+        const cells=(scenario?['value']:['low','high']).map(k=>'<td>'+(!item || staleUnit?esc(row[k]??'—'):numberInput(k,row,item))+'</td>').join('');
+        return '<tr data-ss-key="'+esc(row.key)+'"><th scope="row">'+label+(note?'<small>'+esc(note)+'</small>':'')+
+          '</th><td>'+(item?esc(measure(item.base,item.unit)):'—')+'</td>'+cells+'<td>'+
+          button('remove-input','Remove','small','aria-label="Remove '+esc(inputLabel(row))+'"')+'</td></tr>';
+      }).join('');
+      return table(scenario?'Scenario inputs':'One-way ranges',['Input','Base value',...(scenario?['Scenario value']:['Low','High']),''],body);
+    }
+    function headers() {
+      return pair?[name(session.comparatorId)+' · '+cost,name(session.comparatorId)+' · '+outcome,
+        name(session.targetId)+' · '+cost,name(session.targetId)+' · '+outcome,'Difference in cost','Difference in '+outcome,
+        ...(canValue?['Incremental net monetary benefit']:[])]:[cost,outcome];
+    }
+    function cells(result) {
+      const comparator=result.strategies.find(a=>a.id===session.comparatorId);
+      const values=pair?[comparator?.cost,comparator?.effect,result.cost,result.effect,result.deltaCost,result.deltaEffect,
+        ...(canValue?[result.inmb]:[])]:[result.cost,result.effect];
+      return values.map(v=>'<td>'+esc(num(v))+'</td>').join('');
+    }
+    function ranking(result) {
+      if(result.rows.length<2) return '';
+      const base=result.base[result.metric], label=metrics.find(([key])=>key===result.metric)?.[1] || session.metric;
+      const low=Math.min(base,...result.rows.map(r=>r.min)),high=Math.max(base,...result.rows.map(r=>r.max));
+      const position=v=>high>low?Math.min(100,Math.max(0,(v-low)/(high-low)*100)):50;
+      return '<h4>Which input has the largest effect?</h4><p class="help">Bars span the lowest to highest '+esc(label.toLowerCase())+
+        ' across tested values. The vertical mark is the base case.</p><ol class="ss-ranking">'+result.rows.map(r=>'<li><div><b>'+
+        esc(byKey.get(r.key)?.label||r.label)+'</b><small>'+esc(byKey.get(r.key)?.group||'')+
+        '</small></div><div class="ss-scale" aria-hidden="true"><i style="left:'+position(r.min)+'%;width:'+
+        (position(r.max)-position(r.min))+'%"></i><b style="left:'+position(base)+'%"></b></div><span>'+esc(num(r.min))+' to '+
+        esc(num(r.max))+'</span></li>').join('')+'</ol>';
+    }
+    function oneWayResults() {
+      if(!oneWay?.valid) return '';
+      const body=['<tr><th scope="row">Base case</th><td>—</td>'+cells(oneWay.base)+'</tr>'];
+      for(const r of oneWay.rows) {
+        const input=byKey.get(r.key);
+        for(const key of ['low','high']) body.push('<tr><th scope="row">'+esc(input?.label||r.label)+'<small>'+
+          esc(input?.group||'')+'</small></th><td>'+(key==='low'?'Low':'High')+' · '+esc(measure(r[key],r.unit))+
+          '</td>'+cells(r[key+'Result'])+'</tr>');
+      }
+      return '<section class="card ss-results" data-ss-oneway-results><h3>One-way results</h3>'+ranking(oneWay)+
+        table('Expected results per person',['Input','Tested value',...headers()],body.join(''))+warningNotes(oneWay.warnings)+'</section>';
+    }
+    function rangeEditor() {
+      const metric=session.ranges.length>1?select('metric','Rank inputs by',metrics.map(([k,l])=>option(k,l,session.metric)).join('')):'';
+      return '<section class="card"><h3>One-way sensitivity analysis</h3><p>Enter a plausible range for each input. Each run varies one input and keeps the others at their base values.</p>'+
+        inputPicker(session.ranges)+selectedInputs(session.ranges,false)+'<div class="ss-actions">'+metric+
+        button('run','Run one-way analysis','primary',session.ranges.length?'':'disabled')+'</div>'+errorsBox(errors)+'</section>'+oneWayResults();
+    }
+    function scenarioEditor() {
+      const draft=session.draft;
+      if(!draft) return '';
+      return '<section class="card" data-ss-draft><h3>'+(draft.isNew?'New scenario':'Edit scenario')+
+        '</h3><label class="ss-name"><span>Scenario name</span><input type="text" data-ss-field="name" value="'+esc(draft.name)+
+        '"></label>'+inputPicker(draft.overrides)+selectedInputs(draft.overrides,true)+'<div class="ss-actions">'+
+        button('save-scenario','Save scenario','primary')+button('cancel-scenario','Cancel')+'</div>'+errorsBox(errors)+'</section>';
+    }
+    function scenarioResults() {
+      if(!comparison) comparison=analysis.compareScenarios(project,saved,analysisOptions());
+      const columns=headers(), calculated=new Map((comparison.rows||[]).map(r=>[r.id,r]));
+      const body=comparison.valid?['<tr><th scope="row">Base case</th><td>Current model inputs</td>'+cells(comparison.base)+'<td></td></tr>']:[];
+      for(const s of saved) {
+        const r=calculated.get(s.id), changes=Array.isArray(s.overrides)?s.overrides:[];
+        const assumptions=changes.map(ref=>{
+          const input=byKey.get(ref.key);
+          return '<li>'+esc(inputLabel(ref))+' · '+esc((input?num(input.base)+' → ':'')+measure(Number(ref.value),ref.unit))+'</li>';
+        }).join('');
+        const lock=session.draft?' disabled':'';
+        const actions=button('edit-scenario','Edit','small','data-ss-id="'+esc(s.id)+'" aria-label="Edit '+esc(s.name)+'"'+lock)+
+          button('delete-scenario','Delete','small','data-ss-id="'+esc(s.id)+'" aria-label="Delete '+esc(s.name)+'"'+lock);
+        body.push('<tr data-ss-id="'+esc(s.id)+'"><th scope="row">'+esc(s.name)+'</th><td><ul>'+assumptions+'</ul></td>'+
+          (r?.valid?cells(r.result):'<td colspan="'+columns.length+'">'+errorsBox(r?.errors?.length?r.errors:['Results unavailable for the current base model.'])+'</td>')+
+          '<td><div class="ss-row-actions">'+actions+'</div></td></tr>');
+      }
+      return '<section class="card ss-results" data-ss-scenario-results><div class="ss-heading"><h3>Saved scenarios</h3>'+
+        (session.draft?'':button('new-scenario','New scenario','primary'))+
+        '</div><p>Compare several assumptions together. Saved scenarios run against the current base case and travel with your model JSON.</p>'+
+        errorsBox(comparison.errors)+table('Scenario comparison per person',['Scenario','Changed assumptions',...columns,''],body.join(''))+
+        (!session.draft?errorsBox(errors):'')+'</section>';
+    }
+    function render(focus) {
+      const tab=(key,label)=>button(key,label,session.mode===key?'active':'','aria-pressed="'+(session.mode===key)+'"');
+      host.innerHTML='<div class="simple-workspace ss-workspace" data-student-sensitivity><h2>Sensitivity</h2>'+armControls()+
+        '<div class="ss-tabs" role="group" aria-label="Sensitivity method">'+tab('oneway','One-way analysis')+tab('scenarios','Saved scenarios')+
+        '</div>'+(scenarioMode()?scenarioEditor()+scenarioResults():rangeEditor())+'<p class="pw-feedback" role="status">'+esc(notice)+'</p></div>';
+      if(focus) host.querySelector(focus)?.focus({preventScroll:true});
+    }
+    function clearOutput() {
+      errors=[]; notice='';
+      host.querySelectorAll('.ss-errors').forEach(el=>{if(!el.closest('[data-ss-scenario-results]')) el.remove();});
+      host.querySelector('[role="status"]')?.replaceChildren();
+      if(!scenarioMode()) {oneWay=null; host.querySelector('[data-ss-oneway-results]')?.remove();}
+    }
+    function run() {
+      oneWay=analysis.oneWay(project,session.ranges,analysisOptions());
+      errors=oneWay.errors || []; notice=oneWay.valid?'One-way analysis complete.':'';
+    }
+    function save(next,message) {
+      if(typeof options.onSave!=='function'){errors=['Saving is unavailable.'];return;}
+      const previous=session.draft;
+      session.draft=null;
+      if(options.onSave(next)===false){errors=['The scenario could not be saved.'];session.draft=previous;return;}
+      saved=next; comparison=null; notice=message;
+    }
+    function saveDraft() {
+      const draft=session.draft;
+      if(!draft) return;
+      const name=draft.name.trim();
+      if(!name){errors=['Enter a scenario name.'];return;}
+      if(saved.some(s=>s.id!==draft.id && String(s.name).trim().toLowerCase()===name.toLowerCase())){errors=['Choose a different name so the scenarios can be distinguished.'];return;}
+      if(!draft.overrides.length){errors=['Add at least one changed input.'];return;}
+      const scenario={id:draft.id,name,overrides:draft.overrides.map(ref=>({...ref,value:String(ref.value??'').trim()===''?'':Number(ref.value)}))};
+      const test=analysis.compareScenarios(project,[scenario],analysisOptions());
+      if(!test.valid || !test.rows[0]?.valid){errors=test.valid?test.rows[0].errors:test.errors;return;}
+      save(draft.isNew?[...saved,scenario]:saved.map(s=>s.id===draft.id?scenario:s),'Saved '+name+'.');
+    }
+    host.oninput=event=>{
+      const el=event.target,key=el.dataset.ssField;
+      if(!['name','low','high','value'].includes(key))return;
+      if(key==='name')session.draft.name=el.value;
+      else {const row=activeRows().find(r=>r.key===el.closest('[data-ss-key]')?.dataset.ssKey);if(row)row[key]=el.value;}
+      clearOutput();
+    };
+    host.onchange=event=>{
+      const el=event.target,key=el.dataset.ssField;
+      if(key==='add-input'){el.closest('.ss-picker').querySelector('button').disabled=!el.value;return;}
+      if(!['metric','target','comparator'].includes(key))return;
+      errors=[];notice='';
+      if(key==='metric')session.metric=el.value;
+      else {
+        const changed=key==='target'?'targetId':'comparatorId',other=key==='target'?'comparatorId':'targetId';
+        if(el.value===session[other]) session[other]=session[changed];
+        session[changed]=el.value;comparison=null;
+      }
+      if(oneWay)run();
+      render('[data-ss-field="'+key+'"]');
+    };
+    host.onclick=event=>{
+      const el=event.target.closest('button[data-ss-action]');
+      if(!el || el.disabled)return;
+      const action=el.dataset.ssAction;
+      errors=[];notice='';let focus='';
+      if(action==='oneway' || action==='scenarios'){session.mode=action;focus='[data-ss-action="'+action+'"]';}
+      else if(action==='add-input'){
+        const input=byKey.get(host.querySelector('[data-ss-field="add-input"]')?.value);
+        if(!input || activeRows().some(r=>r.key===input.key))return;
+        const ref={key:input.key,unit:input.unit,label:title(input)};
+        if(scenarioMode())session.draft.overrides.push({...ref,value:input.base});
+        else{session.ranges.push({...ref,low:input.low??'',high:input.high??''});oneWay=null;}
+      }else if(action==='remove-input'){
+        const key=el.closest('[data-ss-key]').dataset.ssKey;
+        if(scenarioMode())session.draft.overrides=session.draft.overrides.filter(r=>r.key!==key);
+        else{session.ranges=session.ranges.filter(r=>r.key!==key);oneWay=null;}
+        focus='[data-ss-field="add-input"]';
+      }else if(action==='run')run();
+      else if(action==='new-scenario'){
+        const id=global.crypto?.randomUUID?.() || 'scenario-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+        session.draft={id,isNew:true,name:'',overrides:[]};focus='[data-ss-field="name"]';
+      }else if(action==='edit-scenario'){
+        const existing=saved.find(s=>s.id===el.dataset.ssId);if(!existing)return;
+        session.draft=JSON.parse(JSON.stringify(existing));focus='[data-ss-field="name"]';
+      }else if(action==='cancel-scenario'){session.draft=null;focus='[data-ss-action="new-scenario"]';}
+      else if(action==='save-scenario')saveDraft();
+      else if(action==='delete-scenario'){
+        const existing=saved.find(s=>s.id===el.dataset.ssId);
+        if(!existing || !global.confirm('Delete saved scenario “'+existing.name+'”?'))return;
+        save(saved.filter(s=>s.id!==existing.id),'Deleted '+existing.name+'.');
+      }
+      if(host.isConnected)render(focus);
+    };
+    render();
+  }
+  global.StudentSensitivity={mount};
+})(typeof window === 'undefined' ? globalThis : window);
+
+</script>
 <!-- app.js -->
 <script>
 (function () {
@@ -5950,6 +6624,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   });
   let pristineStarter = false;
   let settingsOpen = false;
+  let studentSensitivitySession = {};
 
   function simpleView() {
     return !fullEditor && !state.branchContext;
@@ -6183,8 +6858,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function money(x){const c=state.project.settings.currency||'USD';return finite(x)?esc(c)+' '+fmt(x,2):'—';}
   function notify(message){clearTimeout(toastTimer);$('#toast-root').innerHTML='<div class="toast">'+esc(message)+'</div>';toastTimer=setTimeout(()=>{$('#toast-root').innerHTML='';},3600);}
   function autosave(){captureAnalysis();if(state.branchContext){state.autosave='Branch draft · apply to save in the tree';return;}try{localStorage.setItem(STORE,JSON.stringify(state.project));state.autosave='Saved in this browser';}catch(_){state.autosave='Browser save unavailable · download your model';}}
-  function commit(fn,options={}){if(state.busy||state.ioBusy)return false;pristineStarter=false;state.history.push(JSON.stringify(state.project));if(state.history.length>50)state.history.shift();state.future=[];fn();state.stale=true;state.owsa=null;state.psa=null;state.errors=[];state.warnings=[];autosave();if(options.render===false)refreshEditorChrome();else render();return true;}
-  function installProject(p, options={}){if(state.busy||state.ioBusy){notify('Wait for the current operation to finish before changing models.');return false;}state.project=normalize(p);rejectedEdit='';pristineStarter=options.analyze===false;settingsOpen=false;state.strategyId=state.project.strategies[0].id;state.nodeId=state.project.strategies[0].tree?.id||null;state.tab='build';state.buildTab=state.project.type==='markov'?'diagram':'tree';state.treeDiagramMode='all';state.inputStrategyId=null;state.result=null;state.owsa=null;state.psa=null;state.history=[];state.future=[];state.errors=[];state.warnings=[];state.stale=false;Object.assign(state,analysisSettings(state.project,state.project.analysis));if(options.save!==false)autosave();if(options.analyze!==false&&window.ModelEngine)run(false);else render();}
+  function commit(fn,options={}){if(state.busy||state.ioBusy)return false;pristineStarter=false;state.history.push(JSON.stringify(state.project));if(state.history.length>50)state.history.shift();state.future=[];fn();if(!options.analysisOnly){studentSensitivitySession={};state.stale=true;state.owsa=null;state.psa=null;state.errors=[];state.warnings=[];}autosave();if(options.render===false)refreshEditorChrome();else render();return true;}
+  function installProject(p, options={}){if(state.busy||state.ioBusy){notify('Wait for the current operation to finish before changing models.');return false;}state.project=normalize(p);studentSensitivitySession={};rejectedEdit='';pristineStarter=options.analyze===false;settingsOpen=false;state.strategyId=state.project.strategies[0].id;state.nodeId=state.project.strategies[0].tree?.id||null;state.tab='build';state.buildTab=state.project.type==='markov'?'diagram':'tree';state.treeDiagramMode='all';state.inputStrategyId=null;state.result=null;state.owsa=null;state.psa=null;state.history=[];state.future=[];state.errors=[];state.warnings=[];state.stale=false;Object.assign(state,analysisSettings(state.project,state.project.analysis));if(options.save!==false)autosave();if(options.analyze!==false&&window.ModelEngine)run(false);else render();}
   function run(goToResults=true){if(state.busy||state.ioBusy)return null;try{state.result=window.ModelEngine.run(state.project,{comparatorId:state.comparatorId});state.errors=state.result.errors||[];state.warnings=state.result.warnings||[];state.stale=!state.result.valid;if(goToResults)state.tab='results';render();if(goToResults)focusPage();return state.result;}catch(e){state.errors=[e.message||String(e)];state.result=null;if(goToResults)state.tab='results';render();return null;}}
   function field(label,value,attrs='',help=''){return '<label><span>'+esc(label)+'</span><input value="'+esc(value)+'" '+attrs+'>'+ (help?'<div class="help">'+help+'</div>':'')+'</label>';}
   function select(label,value,options,attrs=''){return '<label><span>'+esc(label)+'</span><select '+attrs+'>'+options.map(o=>'<option value="'+esc(o[0])+'" '+(String(value)===String(o[0])?'selected':'')+' '+(o[2]?'disabled':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>';}
@@ -6205,7 +6880,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function header(){const p=state.project;return '<a class="skip-workspace" href="#workspace-main">Skip to workspace</a><header class="app-header"><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 8h7m4 0h7M7 24h7m4 0h7M16 10v12" stroke="#88d3db" stroke-width="2"/><circle cx="6" cy="8" r="3" fill="#fff"/><circle cx="26" cy="8" r="3" fill="#fff"/><circle cx="6" cy="24" r="3" fill="#fff"/><circle cx="26" cy="24" r="3" fill="#fff"/><rect x="12" y="4" width="8" height="8" rx="2" fill="#88d3db"/><rect x="12" y="20" width="8" height="8" rx="2" fill="#88d3db"/></svg></div><div><strong>ModelLab</strong><small>Health economics</small></div></div><div class="header-tools"><button class="btn" data-action="new">Start a model</button><button class="btn" data-action="examples">Examples</button><button class="btn" data-action="import">Open model</button><button class="btn" data-action="save">Save model JSON</button><button class="btn" data-action="export-menu">Export</button></div></header>'+
     '<section class="project-bar"><div class="project-meta"><input class="project-title" aria-label="Model name" data-scope="project" data-field="name" value="'+esc(p.name)+'"><div class="project-subline"><span class="pill teal">'+(p.type==='markov'?'Markov model':isHybrid(p)?'Decision tree + Markov':'Decision tree')+'</span><span>'+(p.type==='markov'?'1 cohort':p.strategies.length+(p.strategies.length===1?' strategy':' strategies'))+'</span><span>'+esc(state.autosave)+'</span><span class="pill '+(state.stale?'amber':'')+'">'+(state.errors.length&&!state.result?.valid?'Check inputs':state.stale?(simpleView()?'Inputs changed':'Inputs changed · rerun'):state.result?.valid?'Results current':'Ready to build')+'</span></div></div><div class="project-actions"><button class="btn icon" data-action="undo" title="Undo" aria-label="Undo" '+(!state.history.length||state.busy?'disabled':'')+'>↶</button><button class="btn icon" data-action="redo" title="Redo" aria-label="Redo" '+(!state.future.length||state.busy?'disabled':'')+'>↷</button>'+(simpleView()?'':'<button class="btn primary" data-action="run" '+(state.busy?'disabled':'')+'>▶ Run analysis</button>')+'</div></section>'+
-    branchBanner()+'<nav class="main-nav" aria-label="Main navigation">'+[['build','Build model'],['results','Results'],['sensitivity','Sensitivity'],['guide','Guide'],['about','About &amp; licence']].filter(t=>simpleView()?['build','results'].includes(t[0]):t[0]!=='sensitivity'||(fullEditor && state.project.type==='tree')).map(t=>'<button data-tab="'+t[0]+'" '+(simpleView() && t[0]==='results'?'data-action="run"':'')+' class="'+(state.tab===t[0]?'active':'')+'" aria-current="'+(state.tab===t[0]?'page':'false')+'">'+t[1]+'</button>').join('')+'</nav>';}
+    branchBanner()+'<nav class="main-nav" aria-label="Main navigation">'+[['build','Build model'],['results','Results'],['sensitivity','Sensitivity'],['guide','Guide'],['about','About &amp; licence']].filter(t=>simpleView()?['build','results','sensitivity'].includes(t[0]):t[0]!=='sensitivity'||(fullEditor && state.project.type==='tree')).map(t=>'<button data-tab="'+t[0]+'" '+(simpleView() && t[0]==='results'?'data-action="run"':'')+' class="'+(state.tab===t[0]?'active':'')+'" aria-current="'+(state.tab===t[0]?'page':'false')+'">'+t[1]+'</button>').join('')+'</nav>';}
   function sidebar(){const p=state.project,s=p.settings;return '<aside class="side-panel"><section class="side-section"><div class="section-eyebrow">'+(p.type==='markov'&&p.strategies.length===1?'Cohort':'Strategies to compare')+'</div><div class="strategy-list">'+p.strategies.map((x,i)=>'<button class="strategy-button '+(x.id===state.strategyId&&!(state.buildTab==='inputs'&&state.inputStrategyId==='all')?'active':'')+'" aria-current="'+(x.id===state.strategyId&&!(state.buildTab==='inputs'&&state.inputStrategyId==='all')?'true':'false')+'" data-strategy="'+esc(x.id)+'"><span class="strategy-number">'+(i+1)+'</span><span class="strategy-name">'+esc(x.name)+'</span></button>').join('')+'</div>'+(p.type==='tree'?'<div class="sidebar-actions"><button class="btn small" data-action="add-strategy">+ Add</button><button class="btn small" data-action="clone-strategy">Duplicate</button><button class="btn small quiet" data-action="delete-strategy" '+(p.strategies.length<2?'disabled':'')+' title="Remove selected strategy">Remove</button></div>':'')+'<p class="sidebar-note">'+strategySidebarNote()+'</p></section><section class="side-section"><details class="settings-card" '+(window.innerWidth>450?'open':'')+'><summary>Evaluation settings</summary>'+select('Outcome',s.outcome,p.type==='tree'&&!isHybrid(p)?[['qalys','QALYs'],['lifeYears','Life-years'],['custom','Custom outcome / expected utility']]:[['qalys','QALYs'],['lifeYears','Life-years']],'data-scope="settings" data-field="outcome"')+
     (p.type==='tree'&&s.outcome==='custom'?field('Outcome label',s.outcomeLabel||'Outcome','maxlength="60" data-scope="settings" data-field="outcomeLabel"')+field('One outcome unit',s.outcomeUnit||'outcome unit','maxlength="40" data-scope="settings" data-field="outcomeUnit"')+'<p class="help custom-outcome-help">Enter direct payoffs in these units. A per-attack utility score is not a QALY without a duration.</p>':'')+
     (p.type==='markov'?'<div class="settings-grid">'+field('Cycles',s.cycles,'type="number" min="1" step="1" data-scope="settings" data-field="cycles"')+field('Years per cycle',s.cycleLength,'type="number" min="0.001" step="any" data-scope="settings" data-field="cycleLength"')+'</div><p class="help horizon-help">Horizon: '+fmt(Number(s.cycles)*Number(s.cycleLength))+' years. Changing cycle length keeps the same transition values. Review every row for the new interval.</p>'+select('State reward timing',s.timing,[['end','End of cycle'],['half','Half-cycle average'],['start','Start of cycle']],'data-scope="settings" data-field="timing"'):'<p class="help">Tree durations and payoff years are specified at individual nodes.</p>')+
@@ -6276,7 +6951,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return supplied('low') && supplied('high') && finite(Number(parameter.low)) &&
       finite(Number(parameter.high)) && Number(parameter.low) < Number(parameter.high) ? 'ready' : 'incomplete';
   }
+  function mountStudentSensitivity() {
+    const host=$('#student-sensitivity');
+    if (!host) return;
+    const project=state.project;
+    window.StudentSensitivity.mount(host,project,{
+      session:studentSensitivitySession, comparatorId:state.comparatorId, targetId:state.targetId,
+      onSave(scenarios) {
+        if (!host.isConnected || project!==state.project || !Array.isArray(scenarios)) return false;
+        return commit(()=>{project.analysis.studentScenarios=copy(scenarios);},{render:false,analysisOnly:true});
+      }
+    });
+  }
+
   function sensitivityContent() {
+    if (simpleView()) return '<div class="simple-workspace" id="student-sensitivity"></div>';
     const p = state.project;
     const heading = '<div class="content-header"><div><h2>Sensitivity analysis</h2>';
     if(p.strategies.length < 2) return heading + '<p>This model follows one cohort.</p></div></div>' +
@@ -6432,6 +7121,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function render(){if(!state.project)return;pendingEditorRender=false;clearTimeout(editorTimer);const scroll=window.scrollY;$('#app').innerHTML=header()+'<div id="edit-feedback"></div><div class="app-layout">'+(state.tab==='build'&&!simpleView()?sidebar():'')+'<main id="workspace-main" tabindex="-1" class="main-panel '+(state.tab==='build'&&!simpleView()?'':'wide')+'">'+({build:buildContent,results:resultContent,sensitivity:sensitivityContent,guide:guideContent,about:aboutContent}[state.tab])()+'</main></div><footer class="app-footer"><span>ModelLab · Version '+esc(window.ModelLabLegal?.version||'0.7')+' · Offline, browser-based calculations <button class="inline-link footer-licence" data-tab="guide">Guide</button> <button class="inline-link footer-licence" data-tab="about">About &amp; licence</button></span><span>Save your model as JSON or an Excel inputs workbook. Review all assumptions before interpreting results.</span></footer>';
     mountInputTables();
     mountSimpleEditor();
+    mountStudentSensitivity();
     try{if($('#model-diagram')&&window.ModelCharts){if((state.project.type==='markov'||state.treeDiagramMode==='all')&&window.ModelCharts.renderModelDiagram)window.ModelCharts.renderModelDiagram(state.project,$('#model-diagram'),{onSelectNode:(id,strategyId)=>{if(strategyId)state.strategyId=strategyId;state.nodeId=typeof id==='object'?id.id:id;render();}});else window.ModelCharts.renderDiagram(state.project,strategy(),$('#model-diagram'),{selectedNodeId:state.nodeId,onSelectNode:id=>{state.nodeId=typeof id==='object'?id.id:id;render();}});}if($('#results-charts')&&state.result?.valid&&!state.stale)window.ModelCharts.renderResults(state.project,state.result,$('#results-charts'),{student:!fullEditor,economicFirst:simpleView()});if($('#sensitivity-charts')&&(state.owsa||state.psa))window.ModelCharts.renderSensitivity(state.project,state.owsa,state.psa,$('#sensitivity-charts'),{comparatorId:state.comparatorId,targetId:state.targetId,wtp:state.project.settings.wtp});}catch(e){console.error(e);const box=$('#results-charts')||$('#model-diagram')||$('#sensitivity-charts');if(box)box.innerHTML='<div class="notice error">Could not draw this view: '+esc(e.message)+'</div>';}
     displayRejectedEdit();
     placeEconomicControl();
@@ -6775,6 +7465,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if(!from.length)return;
       to.push(JSON.stringify(state.project));
       state.project=JSON.parse(from.pop());
+      studentSensitivitySession={};
       Object.assign(state,analysisSettings(state.project,state.project.analysis));
       state.strategyId=strategy().id;
       state.nodeId=state.project.type==='tree'?selectedNode().node.id:null;
